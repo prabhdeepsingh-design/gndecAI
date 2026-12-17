@@ -1,0 +1,2 @@
+# Reserved for verified SQLite database backups before full-corpus indexing.
+# Generated *.db, *.bak, and *.tmp files are excluded via .gitignore.

@@ -1,0 +1,114 @@
+@import "tailwindcss";
+
+@theme {
+  --color-rose-50: #faf5ff;
+  --color-rose-100: #f3e8ff;
+  --color-rose-200: #e9d5ff;
+  --color-rose-300: #d8b4fe;
+  --color-rose-400: #c084fc;
+  --color-rose-500: #a855f7;
+  --color-rose-600: #9333ea;
+
+  --color-teal-50: #f0f9ff;
+  --color-teal-100: #e0f2fe;
+  --color-teal-200: #bae6fd;
+  --color-teal-300: #7dd3fc;
+  --color-teal-400: #38bdf8;
+  --color-teal-500: #0ea5e9;
+  --color-teal-600: #0284c7;
+}
+
+html, body, #root {
+  min-height: 100%;
+}
+
+body {
+  margin: 0;
+  font-family: 'Inter', 'Segoe UI', system-ui, sans-serif;
+  color: #000; /* black-100 */
+  background-color: #fff8c6; /* lemonchiffon-100 */
+  position: relative;
+}
+
+/* Institutional Clean Utilities */
+.gndec-panel {
+  background: #fffff0; /* ivory-100 */
+  border: 1px solid #ccc; /* lightgray-100 */
+  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -1px rgba(0, 0, 0, 0.03);
+}
+
+.gndec-input {
+  background: #fff; /* white */
+  border: 1px solid #0066b3; /* cornflowerblue-100 */
+  color: #000; /* black-100 */
+}
+.gndec-input::placeholder {
+  color: #888; /* gray-200 */
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.2);
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.4);
+}
+
+/* Animations for Chat */
+@keyframes bounce {
+  0%, 80%, 100% { transform: translateY(0); opacity: 0.4; }
+  40%           { transform: translateY(-4px); opacity: 1; }
+}
+.typing-dot { animation: bounce 1.2s infinite ease-in-out; }
+.typing-dot:nth-child(2) { animation-delay: 0.2s; }
+.typing-dot:nth-child(3) { animation-delay: 0.4s; }
+
+@keyframes fade-in {
+  from { opacity: 0; transform: translateY(-10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.animate-fade-in { animation: fade-in 0.3s ease-out forwards; }
+
+/* Markdown text resets */
+.bubble-text p { margin-bottom: 0.4rem; }
+.bubble-text ul { list-style: disc; padding-left: 1.2rem; margin-bottom: 0.4rem; }
+.bubble-text ol { list-style: decimal; padding-left: 1.2rem; margin-bottom: 0.4rem; }
+.bubble-text strong { font-weight: 600; }
+.bubble-text code {
+  background: rgba(255,255,255, 0.1);
+  padding: 0.1rem 0.3rem;
+  border-radius: 3px;
+  font-size: 0.8em;
+  font-family: monospace;
+}
+
+/* Markdown Table Styles */
+.bubble-text table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 0.5rem;
+  margin-bottom: 0.5rem;
+  font-size: 0.85em;
+  display: block;
+  overflow-x: auto;
+  white-space: nowrap;
+}
+.bubble-text th, .bubble-text td {
+  border: 1px solid #ccc;
+  padding: 6px 10px;
+  text-align: left;
+}
+.bubble-text th {
+  background-color: #f1f5f7;
+  font-weight: bold;
+}
+.bubble-text tr:nth-child(even) {
+  background-color: #f9f9f9;
+}

@@ -1,0 +1,76 @@
+{
+  "stage": "KB-2C",
+  "generated_at": "2026-12-08",
+  "staging_status": "PENDING_REVIEW_AND_INGESTION",
+  "summary": {
+    "total_documents": 3,
+    "categories": {
+      "Fees": 3
+    }
+  },
+  "documents": [
+    {
+      "doc_id": "kb2c_fees_2026_27_brochure_master",
+      "id": "kb2c_fees_2026_27_brochure_master",
+      "original_record_id": "kb2c_fees_2026_27_brochure_master",
+      "source_file": "fee_structures.json",
+      "category": "Fees",
+      "section": "Fee Structure 2026-27",
+      "page_ref": "GNDEC Official Fee Structure 2026-27 (IB26.pdf p.23)",
+      "question": "What is the official 2026-27 semester fee structure for B.Tech, Lateral Entry, B.Arch, BCA, BBA, B.Voc, B.Com, M.Tech, MBA, and MCA at GNDEC?",
+      "answer": "Per Information Brochure 2026 (*FEE STRUCTURE 2026-27, IB26.pdf p.23, published 2026-08-19; includes refundable security in 1st Sem; likely to be revised; no branch-wise difference among B.Tech branches): B.Tech 1st Year / Lateral Entry# (All Branches, Sem 3/4 for LEET): 1st Sem Rs. 67,929, 2nd Sem Rs. 58,190; B.Arch: Rs. 54,039 / Rs. 43,300; BCA: Rs. 46,889 / Rs. 37,150; BCA Lateral Entry#: Rs. 44,389 / Rs. 33,650; BBA: Rs. 46,889 / Rs. 37,150; B.Voc (Interior Design): Rs. 56,339 / Rs. 47,600; B.Com: Rs. 46,439 / Rs. 37,700; M.Tech: Rs. 60,339 / Rs. 50,600; MBA/MCA: Rs. 62,839 / Rs. 53,100. Note on Official Discrepancy: Undated Fee_Structure.php (fee_structures.json) lists 1st-Sem General Day Scholar fees Rs. 500 higher for each programme (e.g., B.Tech Sem 1 Rs. 68,429 vs Rs. 67,929 in IB26.pdf), while 2nd-Sem fees match exactly (Rs. 58,190 for B.Tech). Hostel fees are separate from academic fees.",
+      "text": "GNDEC Official Fee Structure 2026-27 (IB26.pdf p.23)\n\nPer Information Brochure 2026 (*FEE STRUCTURE 2026-27, IB26.pdf p.23, published 2026-08-19; includes refundable security in 1st Sem; likely to be revised; no branch-wise difference among B.Tech branches): B.Tech 1st Year / Lateral Entry# (All Branches, Sem 3/4 for LEET): 1st Sem Rs. 67,929, 2nd Sem Rs. 58,190; B.Arch: Rs. 54,039 / Rs. 43,300; BCA: Rs. 46,889 / Rs. 37,150; BCA Lateral Entry#: Rs. 44,389 / Rs. 33,650; BBA: Rs. 46,889 / Rs. 37,150; B.Voc (Interior Design): Rs. 56,339 / Rs. 47,600; B.Com: Rs. 46,439 / Rs. 37,700; M.Tech: Rs. 60,339 / Rs. 50,600; MBA/MCA: Rs. 62,839 / Rs. 53,100. Note on Official Discrepancy: Undated Fee_Structure.php (fee_structures.json) lists 1st-Sem General Day Scholar fees Rs. 500 higher for each programme (e.g., B.Tech Sem 1 Rs. 68,429 vs Rs. 67,929 in IB26.pdf), while 2nd-Sem fees match exactly (Rs. 58,190 for B.Tech). Hostel fees are separate from academic fees.",
+      "doc_url": "https://gndec.ac.in/sites/default/files/IB26.pdf",
+      "last_updated": "2026-08-19",
+      "date_accessed": "2026-12-08",
+      "academic_session": "2026-27",
+      "source_reliability": "verified_official",
+      "source_classification": "official_fee_document",
+      "recency_status": "current",
+      "is_confirmed_policy": true,
+      "verification_status": "CONFIRMED_2026_27_WITH_500_PORTAL_DIFF"
+    },
+    {
+      "doc_id": "kb2c_fees_bba_bca_bvoc_barch_bcom_leet_semesters",
+      "id": "kb2c_fees_bba_bca_bvoc_barch_bcom_leet_semesters",
+      "original_record_id": "kb2c_fees_bba_bca_bvoc_barch_bcom_leet_semesters",
+      "source_file": "fee_structures.json",
+      "category": "Fees",
+      "section": "Admissions & Fees",
+      "page_ref": "GNDEC Semester Fees (General, PMS, TFW) — B.Tech LEET, BBA/BCA, B.Voc, B.Arch, B.Com",
+      "question": "What are the semester-wise General, PMS, and TFW fees for B.Tech Lateral Entry, BBA/BCA, B.Voc, B.Arch, and B.Com at GNDEC?",
+      "answer": "Semester-wise Day Scholar Total fees (excluding optional hostel) from admission.gndec.ac.in/Fee_Structure.php (undated; General = full fee, PMS = Post-Matric Scholarship SC Punjab payable fee, TFW = Tuition Fee Waiver where tuition is waived and non-tuition charges remain payable): (1) B.Tech Lateral Entry (Sem 3–8): Sem 3 Gen Rs. 65,339 / PMS Rs. 17,139 / TFW Rs. 27,839; Sem 4 Gen 54,100 / PMS 10,100 / TFW 16,600; Sem 5 Gen 57,239 / PMS 12,639 / TFW 19,739; Sem 6 Gen 55,100 / PMS 11,100 / TFW 17,600; Sem 7 Gen 58,039 / PMS 13,439 / TFW 20,539; Sem 8 Gen 54,700 / PMS 10,700 / TFW 17,200. (2) BBA/BCA (Sem 1–6): Sem 1 Gen Rs. 47,389 / PMS 15,739 / TFW 30,339; Sem 2 Gen 37,150 / PMS 5,600 / TFW 20,100; Sem 3 Gen 39,289 / PMS 8,839 / TFW 22,239; Sem 4 Gen 37,150 / PMS 8,000 / TFW 20,100; Sem 5 Gen 41,289 / PMS 10,839 / TFW 24,239; Sem 6 Gen 37,750 / PMS 8,600 / TFW 20,700. (3) B.Voc Interior Design (Sem 1–6): Sem 1 Gen 56,839 / PMS 14,739 / TFW 29,339; Sem 2 Gen 47,600 / PMS 7,500 / TFW 20,100; Sem 3–6 Gen 49,739 / 47,600 / 50,739 / 48,200. (4) B.Arch (Sem 1–10): Sem 1 Gen 54,539 / PMS 3,639 / TFW 24,539; Sem 2 Gen 43,300 / PMS 2,000 / TFW 13,300; Sem 3–9 alternate Gen 46,439 / 43,300, Sem 10 Gen 43,900. (5) B.Com (Entrepreneurship) (Sem 1–6): Sem 1 Gen 46,939 / PMS 14,739 / TFW 29,339; Sem 2 Gen 37,700 / PMS 5,700 / TFW 20,100. Note: IB26.pdf (2026-08-19) lists Sem 1 General fees Rs. 500 lower across these programmes.",
+      "text": "GNDEC Semester Fees (General, PMS, TFW) — B.Tech LEET, BBA/BCA, B.Voc, B.Arch, B.Com\n\nSemester-wise Day Scholar Total fees (excluding optional hostel) from admission.gndec.ac.in/Fee_Structure.php (undated; General = full fee, PMS = Post-Matric Scholarship SC Punjab payable fee, TFW = Tuition Fee Waiver where tuition is waived and non-tuition charges remain payable): (1) B.Tech Lateral Entry (Sem 3–8): Sem 3 Gen Rs. 65,339 / PMS Rs. 17,139 / TFW Rs. 27,839; Sem 4 Gen 54,100 / PMS 10,100 / TFW 16,600; Sem 5 Gen 57,239 / PMS 12,639 / TFW 19,739; Sem 6 Gen 55,100 / PMS 11,100 / TFW 17,600; Sem 7 Gen 58,039 / PMS 13,439 / TFW 20,539; Sem 8 Gen 54,700 / PMS 10,700 / TFW 17,200. (2) BBA/BCA (Sem 1–6): Sem 1 Gen Rs. 47,389 / PMS 15,739 / TFW 30,339; Sem 2 Gen 37,150 / PMS 5,600 / TFW 20,100; Sem 3 Gen 39,289 / PMS 8,839 / TFW 22,239; Sem 4 Gen 37,150 / PMS 8,000 / TFW 20,100; Sem 5 Gen 41,289 / PMS 10,839 / TFW 24,239; Sem 6 Gen 37,750 / PMS 8,600 / TFW 20,700. (3) B.Voc Interior Design (Sem 1–6): Sem 1 Gen 56,839 / PMS 14,739 / TFW 29,339; Sem 2 Gen 47,600 / PMS 7,500 / TFW 20,100; Sem 3–6 Gen 49,739 / 47,600 / 50,739 / 48,200. (4) B.Arch (Sem 1–10): Sem 1 Gen 54,539 / PMS 3,639 / TFW 24,539; Sem 2 Gen 43,300 / PMS 2,000 / TFW 13,300; Sem 3–9 alternate Gen 46,439 / 43,300, Sem 10 Gen 43,900. (5) B.Com (Entrepreneurship) (Sem 1–6): Sem 1 Gen 46,939 / PMS 14,739 / TFW 29,339; Sem 2 Gen 37,700 / PMS 5,700 / TFW 20,100. Note: IB26.pdf (2026-08-19) lists Sem 1 General fees Rs. 500 lower across these programmes.",
+      "doc_url": "https://admission.gndec.ac.in/Fee_Structure.php",
+      "last_updated": "2026-12-08",
+      "date_accessed": "2026-12-08",
+      "academic_session": "Undated Fee_Structure.php vs 2026-27 IB26",
+      "source_reliability": "verified_official",
+      "source_classification": "official_fee_document",
+      "recency_status": "current",
+      "is_confirmed_policy": true,
+      "verification_status": "CONFIRMED_PORTAL_TABLE"
+    },
+    {
+      "doc_id": "kb2c_fees_hostel_ac_nonac_and_security",
+      "id": "kb2c_fees_hostel_ac_nonac_and_security",
+      "original_record_id": "kb2c_fees_hostel_ac_nonac_and_security",
+      "source_file": "fee_structures.json",
+      "category": "Fees",
+      "section": "Hostel Fees, Security & Processing Charges",
+      "page_ref": "GNDEC 2026-27 Hostel Fees (Non-AC & AC), Refundable Security & Processing Charges (IB26 p.23)",
+      "question": "What are the hostel fees (AC and Non-AC), refundable security deposit rules, counselling processing charges, and transport fees at GNDEC?",
+      "answer": "Official 2026-27 Hostel, Security & Processing fee rules (IB26.pdf p.23, 2026-08-19; admission_process.json): (1) Hostel Fees — Non-AC Rooms (separate from academic tuition fees; 1st Sem includes refundable security; Hostel Fee is non-refundable in any case): Boys 1st Year (B.Tech/B.Arch/BCA/BBA/B.Voc): 1st Sem Rs. 20,300, 2nd Sem Rs. 15,300; Girls 1st Year (B.Tech/B.Arch/BCA/BBA/B.Voc): 1st Sem Rs. 17,900, 2nd Sem Rs. 12,900; MBA / M.Tech / MCA (Boys & Girls): 1st Sem Rs. 18,720, 2nd Sem Rs. 13,720; B.Tech / BCA Lateral Entry (Sem 3 & 4, Boys & Girls): 3rd Sem Rs. 16,900, 4th Sem Rs. 11,900. (2) Hostel Fees — AC Rooms (IB26 p.23, Boys & Girls 1st Year): 1st Sem Rs. 37,000, 2nd Sem Rs. 32,000 (not listed for PG/LEET). (3) Refundable Security Deposit Rule: Refundable admission security for UG, B.Arch, MBA, MCA, and M.Tech must be collected within 1 year from the date of declaration of final CGPA in the IKGPTU DMC/Grade Sheet. (4) Admission / Counselling Processing Charge: Rs. 1,200 non-refundable counselling processing fee during B.Tech admission reporting (admission_process.json). (5) Transport / Bus Fees: No official college bus or transport fee schedule is published in IB26.pdf or fee_structures.json.",
+      "text": "GNDEC 2026-27 Hostel Fees (Non-AC & AC), Refundable Security & Processing Charges (IB26 p.23)\n\nOfficial 2026-27 Hostel, Security & Processing fee rules (IB26.pdf p.23, 2026-08-19; admission_process.json): (1) Hostel Fees — Non-AC Rooms (separate from academic tuition fees; 1st Sem includes refundable security; Hostel Fee is non-refundable in any case): Boys 1st Year (B.Tech/B.Arch/BCA/BBA/B.Voc): 1st Sem Rs. 20,300, 2nd Sem Rs. 15,300; Girls 1st Year (B.Tech/B.Arch/BCA/BBA/B.Voc): 1st Sem Rs. 17,900, 2nd Sem Rs. 12,900; MBA / M.Tech / MCA (Boys & Girls): 1st Sem Rs. 18,720, 2nd Sem Rs. 13,720; B.Tech / BCA Lateral Entry (Sem 3 & 4, Boys & Girls): 3rd Sem Rs. 16,900, 4th Sem Rs. 11,900. (2) Hostel Fees — AC Rooms (IB26 p.23, Boys & Girls 1st Year): 1st Sem Rs. 37,000, 2nd Sem Rs. 32,000 (not listed for PG/LEET). (3) Refundable Security Deposit Rule: Refundable admission security for UG, B.Arch, MBA, MCA, and M.Tech must be collected within 1 year from the date of declaration of final CGPA in the IKGPTU DMC/Grade Sheet. (4) Admission / Counselling Processing Charge: Rs. 1,200 non-refundable counselling processing fee during B.Tech admission reporting (admission_process.json). (5) Transport / Bus Fees: No official college bus or transport fee schedule is published in IB26.pdf or fee_structures.json.",
+      "doc_url": "https://gndec.ac.in/sites/default/files/IB26.pdf",
+      "last_updated": "2026-08-19",
+      "date_accessed": "2026-12-08",
+      "academic_session": "2026-27",
+      "source_reliability": "verified_official",
+      "source_classification": "official_fee_document",
+      "recency_status": "current",
+      "is_confirmed_policy": true,
+      "verification_status": "CONFIRMED_2026_27"
+    }
+  ]
+}

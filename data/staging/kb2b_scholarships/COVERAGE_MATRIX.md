@@ -1,0 +1,16 @@
+# KB-2B Coverage Matrix — Expected Scholarship Questions
+
+| # | Expected Question | Supporting Staged Document(s) | Coverage Status | Notes |
+|---|---|---|---|---|
+| 1 | **What scholarships are available to GNDEC students?** | `kb2b_scholarships_overview_directory` | **COMPLETE** | Covers Govt (PMS, TFW, Pragati, Minorities, MCM), GNDEC awards, and Alumni/Trust scholarships. |
+| 2 | **What is the Post-Matric Scholarship?** | `kb2b_pms_sc_punjab_gndec` | **COMPLETE** | Explains scheme scope, Tuition Fee & Maintenance Allowance, and `fee_structures.json` fee impact. |
+| 3 | **Who is eligible for PMS?** | `kb2b_pms_sc_punjab_gndec` | **COMPLETE** | SC students, Punjab residents, family income `<= Rs. 2.50 lakh`. (Notes OBC/BC PMS caps are not published in GNDEC notices.) |
+| 4 | **What is the family income limit for PMS?** | `kb2b_pms_sc_punjab_gndec` | **COMPLETE** | **Rs. 2.50 lakh per annum** from all sources (`Rev PMS 2026-27.pdf`). |
+| 5 | **What documents are required for a scholarship application?** | `kb2b_pms_required_documents_and_renewal` | **COMPLETE (PMS)** / **PARTIAL (Other)** | Complete 17-item PMS checklist (`Rev PMS 2026-27.pdf`). Other external trust/NSP scheme checklists link to respective portals. |
+| 6 | **What is the Tuition Fee Waiver scheme?** | `kb2b_tfw_scheme_rules_and_coverage` | **COMPLETE** | `5%` supernumerary merit seats, gross annual family income `<= Rs. 8.00 Lakh`. |
+| 7 | **Does TFW cover the entire college fee?** | `kb2b_tfw_scheme_rules_and_coverage` | **COMPLETE** | **No** — waives tuition fee only; non-tuition & hostel charges remain payable (verified with `fee_structures.json` figures). |
+| 8 | **What merit-based scholarships are available?** | `kb2b_merit_and_central_scholarships` | **COMPLETE** | NSP Merit-Cum-Means, AICTE Pragati, B.Tech Academic Prizes, Pabla & 1963 Alumni Research Awards, PG TA, Sports awards. |
+| 9 | **How can a student renew a scholarship?** | `kb2b_pms_required_documents_and_renewal`, `kb2b_pms_sc_punjab_gndec` | **PARTIAL (PMS Complete)** | Complete renewal checklist for PMS (`Freeship Card`, previous `2025-26` application first page, previous receipt, attendance record, NSP + DSW submission). Renewal rules for Pragati/Alumni/SHDF not detailed in GNDEC docs. |
+| 10 | **Where can GNDEC students apply for scholarships?** | `kb2b_pms_sc_punjab_gndec`, `kb2b_merit_and_central_scholarships`, `kb2b_alumni_trust_and_need_based_aid` | **COMPLETE** | NSP (`https://scholarships.gov.in/`) + DSW Office (hard copy for PMS), `shdf.org` / `nishkam.org`, and GNDEC DSW / ERP noticeboard for Alumni/Trust interviews. |
+| 11 | **Are there any financial concessions for economically weaker students?** | `kb2b_alumni_trust_and_need_based_aid`, `kb2b_tfw_scheme_rules_and_coverage` | **COMPLETE (with EWS Gap Disclosed)** | Lists TFW, Trakki Mentorship, Alumni 1992-96, SHDF, Dr. I.S. Rai, Nikhil Singh Noble Trust, Darshan Singal, SUN Foundation; explicitly clarifies EWS != TFW and no separate GNDEC EWS fee policy is documented. |
+| 12 | **What should a student do if a scholarship application is rejected?** | *(Not in official sources)* | **UNSUPPORTED / MISSING** | No official GNDEC rejection-appeal or grievance SOP is published in `IB26.pdf` or PMS notices; students must contact the **DSW Office** or check NSP/portal status. |

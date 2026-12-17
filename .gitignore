@@ -1,0 +1,83 @@
+# ── External projects ────────────────────────────────────────
+gndec-chatbot/
+
+# ── Python ───────────────────────────────────────────────────
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.Python
+*.egg-info/
+dist/
+build/
+.venv/
+venv/
+env/
+mlx_env/
+
+# ── Environment & Secrets ─────────────────────────────────────
+.env
+.env.*
+!.env.example
+.env.bak
+.codex-run/
+.venv-win/
+"data ex/"
+
+# ── Data / Models (large files) ───────────────────────────────
+backend/faiss_store/faq.index
+backend/faiss_store/meta.json
+*.faiss
+*.faiss.tmp
+*_manifest.json.tmp
+*.db.tmp
+data/full_index/*
+!data/full_index/.gitkeep
+data/backups/*
+!data/backups/.gitkeep
+dump.rdb
+data.db
+*.db
+*.sqlite
+*.sqlite3
+TECH_STACK.Modelsdata.db
+Placement_Brochure_2026.pdf
+
+# ── Frontend ──────────────────────────────────────────────────
+support_ui/node_modules/
+support_ui/dist/
+support_ui/.env
+support_ui/.env.*
+
+# ── OS & IDE ──────────────────────────────────────────────────
+.DS_Store
+.AppleDouble
+.LSOverride
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# ── Logs & Temp ───────────────────────────────────────────────
+*.log
+/tmp/
+temp*.txt
+
+# ── Binary and large document formats ────────────────────────
+cloudflared
+*.pdf
+!data/documents/*.pdf
+*.tex
+TR_102/
+
+# ── Local AI agent cache & scratch ────────────────────────────
+.claude/
+.firecrawl/
+.ignore
+/graft/
+!tests/
+!*.md
+
+# Hardware local Wi-Fi / device secrets (never commit)
+secrets.h
+hardware/**/secrets.h

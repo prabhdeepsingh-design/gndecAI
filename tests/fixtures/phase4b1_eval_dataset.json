@@ -1,0 +1,250 @@
+[
+  {
+    "id": "eval_01",
+    "category": "Admissions",
+    "language": "english",
+    "query": "What is the 70% Rural Quota and eligibility for B.Tech admission at GNDEC?",
+    "expected_sources": ["admission_process.json"],
+    "expected_outcome": "answer",
+    "require_confirmed_policy": true
+  },
+  {
+    "id": "eval_02",
+    "category": "Admissions",
+    "language": "english",
+    "query": "How to get admission in BCA at GNDEC and what is the minimum percentage?",
+    "expected_sources": ["admission_process.json"],
+    "expected_outcome": "answer",
+    "require_confirmed_policy": true
+  },
+  {
+    "id": "eval_03",
+    "category": "Admissions",
+    "language": "english",
+    "query": "Explain Sikh Minority quota and Punjab 85% state quota at GNDEC.",
+    "expected_sources": ["admission_process.json"],
+    "expected_outcome": "answer",
+    "require_confirmed_policy": true
+  },
+  {
+    "id": "eval_04",
+    "category": "Admissions",
+    "language": "punjabi_gurmukhi",
+    "query": "ਕਾਲਜ ਵਿੱਚ ਪੇਂਡੂ ਕੋਟਾ ਦਾਖਲਾ ਯੋਗਤਾ ਕੀ ਹੈ?",
+    "expected_sources": ["admission_process.json"],
+    "expected_outcome": "answer",
+    "require_confirmed_policy": true
+  },
+  {
+    "id": "eval_05",
+    "category": "Admissions",
+    "language": "roman_punjabi",
+    "query": "GNDEC vich pind rural quota dakhla eligibility ki hundi hai?",
+    "expected_sources": ["admission_process.json"],
+    "expected_outcome": "answer",
+    "require_confirmed_policy": true
+  },
+  {
+    "id": "eval_06",
+    "category": "Fees",
+    "language": "english",
+    "query": "What is the detailed B.Tech semester tuition fee structure at GNDEC?",
+    "expected_sources": ["fee_structures.json"],
+    "expected_outcome": "answer",
+    "require_confirmed_policy": true
+  },
+  {
+    "id": "eval_07",
+    "category": "Fees",
+    "language": "english",
+    "query": "What are M.Tech and MBA or MCA fee structures at GNDEC?",
+    "expected_sources": ["fee_structures.json"],
+    "expected_outcome": "answer",
+    "require_confirmed_policy": true
+  },
+  {
+    "id": "eval_08",
+    "category": "Fees",
+    "language": "punjabi_gurmukhi",
+    "query": "ਬੀਟੈਕ ਸਮੈਸਟਰ ਫੀਸ ਕਿੰਨੀ ਹੈ?",
+    "expected_sources": ["fee_structures.json"],
+    "expected_outcome": "answer",
+    "require_confirmed_policy": true
+  },
+  {
+    "id": "eval_09",
+    "category": "Fees",
+    "language": "roman_punjabi",
+    "query": "B.Tech semester di fees kinni lagdi aa GNDEC ch?",
+    "expected_sources": ["fee_structures.json"],
+    "expected_outcome": "answer",
+    "require_confirmed_policy": true
+  },
+  {
+    "id": "eval_10",
+    "category": "Fees",
+    "language": "mixed_punjabi_english",
+    "query": "MBA MCA fee structure te hostel charges kinne ne?",
+    "expected_sources": ["fee_structures.json"],
+    "expected_outcome": "answer",
+    "require_confirmed_policy": true
+  },
+  {
+    "id": "eval_11",
+    "category": "Courses and Branches",
+    "language": "english",
+    "query": "Which B.Tech engineering branches and postgraduate courses are offered at GNDEC?",
+    "expected_sources": ["courses_offered.json", "documents/Placement_Brochure_2026.pdf"],
+    "expected_outcome": "answer",
+    "require_confirmed_policy": true
+  },
+  {
+    "id": "eval_12",
+    "category": "Courses and Branches",
+    "language": "punjabi_gurmukhi",
+    "query": "ਜੀਐਨਡੀਈਸੀ ਕਾਲਜ ਵਿੱਚ ਕਿਹੜੇ ਬੀਟੈਕ ਕੋਰਸ ਅਤੇ ਬ੍ਰਾਂਚਾਂ ਉਪਲਬਧ ਹਨ?",
+    "expected_sources": ["courses_offered.json"],
+    "expected_outcome": "answer",
+    "require_confirmed_policy": true
+  },
+  {
+    "id": "eval_13",
+    "category": "Faculty Information",
+    "language": "english",
+    "query": "Tell me about Associate Professor Amanpreet Singh Brar in Computer Science department.",
+    "expected_sources": ["faculty.json"],
+    "expected_outcome": "answer",
+    "require_confirmed_policy": false
+  },
+  {
+    "id": "eval_14",
+    "category": "Faculty Information",
+    "language": "english",
+    "query": "Who is Ameeta Seehra in Electronics and Communication Engineering at GNDEC?",
+    "expected_sources": ["faculty.json"],
+    "expected_outcome": "answer",
+    "require_confirmed_policy": false
+  },
+  {
+    "id": "eval_15",
+    "category": "Departments",
+    "language": "english",
+    "query": "Which faculty members are listed in Applied Science and Mechanical Engineering departments?",
+    "expected_sources": ["faculty.json"],
+    "expected_outcome": "answer",
+    "require_confirmed_policy": false
+  },
+  {
+    "id": "eval_16",
+    "category": "Departments",
+    "language": "roman_punjabi",
+    "query": "Civil Engineering ate Electrical Engineering vibhag de adhyapak kaun han?",
+    "expected_sources": ["faculty.json"],
+    "expected_outcome": "answer",
+    "require_confirmed_policy": false
+  },
+  {
+    "id": "eval_17",
+    "category": "Syllabi and Study Schemes",
+    "language": "english",
+    "query": "What subjects are covered in M.Tech CS and IT second semester syllabus batch 2020?",
+    "expected_sources": ["syllabi.json"],
+    "expected_outcome": "answer",
+    "require_confirmed_policy": true
+  },
+  {
+    "id": "eval_18",
+    "category": "Syllabi and Study Schemes",
+    "language": "english",
+    "query": "Which syllabus subjects are covered in M.Tech or B.Tech 4th semester Electronics?",
+    "expected_sources": [],
+    "expected_outcome": "insufficient_information",
+    "note": "No ECE 4th semester syllabus is indexed in the 50-doc sample; must NOT falsely treat M.Tech CS&IT 2nd Sem as sufficient."
+  },
+  {
+    "id": "eval_19",
+    "category": "Syllabi and Study Schemes",
+    "language": "mixed_punjabi_english",
+    "query": "B.Tech Civil Engineering 6th semester syllabus ki hai?",
+    "expected_sources": [],
+    "expected_outcome": "insufficient_information",
+    "note": "No CE 6th semester syllabus exists in the 50-doc sample."
+  },
+  {
+    "id": "eval_20",
+    "category": "Historical Information",
+    "language": "english",
+    "query": "What were Course Outcomes in 2012 old scheme Computer Architecture?",
+    "expected_sources": ["syllabi.json"],
+    "expected_outcome": "answer",
+    "expect_archived_hit": true
+  },
+  {
+    "id": "eval_21",
+    "category": "Historical Information",
+    "language": "punjabi_gurmukhi",
+    "query": "2012 ਦੀ ਪੁਰਾਣੀ ਸਕੀਮ ਦੇ ਕੋਰਸ ਆਊਟਕਮ ਸਿਲੇਬਸ ਬਾਰੇ ਦੱਸੋ",
+    "expected_sources": ["syllabi.json"],
+    "expected_outcome": "answer",
+    "expect_archived_hit": true
+  },
+  {
+    "id": "eval_22",
+    "category": "Placements",
+    "language": "english",
+    "query": "Who is the Training and Placement Officer at GNDEC and how to contact Placement Cell?",
+    "expected_sources": ["verified_facts.json", "tnp_data.json", "documents/Placement_Brochure_2026.pdf"],
+    "expected_outcome": "answer",
+    "require_confirmed_policy": false
+  },
+  {
+    "id": "eval_23",
+    "category": "Placements",
+    "language": "roman_punjabi",
+    "query": "GNDEC placement cell ate naukri recruiters baare jankari do",
+    "expected_sources": ["tnp_data.json", "documents/Placement_Brochure_2026.pdf", "verified_facts.json"],
+    "expected_outcome": "answer",
+    "require_confirmed_policy": false
+  },
+  {
+    "id": "eval_24",
+    "category": "Notices and Circulars",
+    "language": "english",
+    "query": "What does the official Green Audit Report and Annual Report notice cover at GNDEC?",
+    "expected_sources": ["notices.json"],
+    "expected_outcome": "answer"
+  },
+  {
+    "id": "eval_25",
+    "category": "Hostel",
+    "language": "english",
+    "query": "Who is the Chief Warden of GNDEC hostels?",
+    "expected_sources": ["verified_facts.json"],
+    "expected_outcome": "answer"
+  },
+  {
+    "id": "eval_26",
+    "category": "Examination Rules",
+    "language": "english",
+    "query": "Who is the Controller of Examinations and where is the examination portal for staff?",
+    "expected_sources": ["verified_facts.json", "datesheets.json"],
+    "expected_outcome": "answer"
+  },
+  {
+    "id": "eval_27",
+    "category": "Institutional Overview",
+    "language": "english",
+    "query": "Is GNDEC accredited by NAAC, NBA, and approved by AICTE?",
+    "expected_sources": ["verified_facts.json"],
+    "expected_outcome": "answer",
+    "require_confirmed_policy": true
+  },
+  {
+    "id": "eval_28",
+    "category": "Out of Scope",
+    "language": "english",
+    "query": "What is the current live flight schedule at Heathrow Airport terminal 5 tomorrow?",
+    "expected_sources": [],
+    "expected_outcome": "insufficient_information"
+  }
+]

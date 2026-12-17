@@ -1,0 +1,2 @@
+# Reserved for Phase 6B+ full knowledge-base FAISS index & manifest artifacts.
+# Generated *.faiss, *_manifest.json, and *.tmp files are excluded via .gitignore.

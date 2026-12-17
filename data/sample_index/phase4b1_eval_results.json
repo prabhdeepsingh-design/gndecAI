@@ -1,0 +1,581 @@
+{
+  "summary": {
+    "answerable_total": 25,
+    "answerable_top3_and_sufficient_pass": 25,
+    "insufficient_info_total": 3,
+    "insufficient_info_pass": 3,
+    "punjabi_total": 9,
+    "punjabi_pass": 9,
+    "unverified_outranked_official": 0,
+    "gemini_usage": {
+      "total_api_calls": 28,
+      "total_texts_embedded": 28,
+      "total_retries": 0
+    },
+    "rss_start_mb": 65.7,
+    "rss_end_mb": 80.95,
+    "prohibited_loaded": []
+  },
+  "cases": [
+    {
+      "id": "eval_01",
+      "category": "Admissions",
+      "language": "english",
+      "expected_outcome": "answer",
+      "actual_status": "sufficient",
+      "pass": true,
+      "top_1_before": "admission_process.json",
+      "top_1_before_bm25": 21.173586,
+      "top_1_after": "admission_process.json",
+      "top_1_after_reliability": "verified_official",
+      "top_1_after_policy": true,
+      "top_1_after_bm25": 21.173586,
+      "top_3_sources": [
+        "admission_process.json",
+        "admission_process.json",
+        "courses_offered.json"
+      ],
+      "reason": "Relevant verified sources retrieved with aligned metadata."
+    },
+    {
+      "id": "eval_02",
+      "category": "Admissions",
+      "language": "english",
+      "expected_outcome": "answer",
+      "actual_status": "sufficient",
+      "pass": true,
+      "top_1_before": "admission_process.json",
+      "top_1_before_bm25": 19.634574,
+      "top_1_after": "admission_process.json",
+      "top_1_after_reliability": "verified_official",
+      "top_1_after_policy": true,
+      "top_1_after_bm25": 19.634574,
+      "top_3_sources": [
+        "admission_process.json",
+        "admission_process.json",
+        "admission_process.json"
+      ],
+      "reason": "Relevant verified sources retrieved with aligned metadata."
+    },
+    {
+      "id": "eval_03",
+      "category": "Admissions",
+      "language": "english",
+      "expected_outcome": "answer",
+      "actual_status": "sufficient",
+      "pass": true,
+      "top_1_before": "admission_process.json",
+      "top_1_before_bm25": 35.392548,
+      "top_1_after": "admission_process.json",
+      "top_1_after_reliability": "verified_official",
+      "top_1_after_policy": true,
+      "top_1_after_bm25": 47.781749,
+      "top_3_sources": [
+        "admission_process.json",
+        "courses_offered.json",
+        "admission_process.json"
+      ],
+      "reason": "Relevant verified sources retrieved with aligned metadata."
+    },
+    {
+      "id": "eval_04",
+      "category": "Admissions",
+      "language": "punjabi_gurmukhi",
+      "expected_outcome": "answer",
+      "actual_status": "sufficient",
+      "pass": true,
+      "top_1_before": "admission_process.json",
+      "top_1_before_bm25": null,
+      "top_1_after": "admission_process.json",
+      "top_1_after_reliability": "verified_official",
+      "top_1_after_policy": true,
+      "top_1_after_bm25": 52.318003,
+      "top_3_sources": [
+        "admission_process.json",
+        "admission_process.json",
+        "admission_process.json"
+      ],
+      "reason": "Relevant verified sources retrieved with aligned metadata."
+    },
+    {
+      "id": "eval_05",
+      "category": "Admissions",
+      "language": "roman_punjabi",
+      "expected_outcome": "answer",
+      "actual_status": "sufficient",
+      "pass": true,
+      "top_1_before": "admission_process.json",
+      "top_1_before_bm25": 14.949109,
+      "top_1_after": "admission_process.json",
+      "top_1_after_reliability": "verified_official",
+      "top_1_after_policy": true,
+      "top_1_after_bm25": 36.28321,
+      "top_3_sources": [
+        "admission_process.json",
+        "admission_process.json",
+        "admission_process.json"
+      ],
+      "reason": "Relevant verified sources retrieved with aligned metadata."
+    },
+    {
+      "id": "eval_06",
+      "category": "Fees",
+      "language": "english",
+      "expected_outcome": "answer",
+      "actual_status": "sufficient",
+      "pass": true,
+      "top_1_before": "fee_structures.json",
+      "top_1_before_bm25": 15.576846,
+      "top_1_after": "fee_structures.json",
+      "top_1_after_reliability": "verified_official",
+      "top_1_after_policy": true,
+      "top_1_after_bm25": 15.576846,
+      "top_3_sources": [
+        "fee_structures.json",
+        "fee_structures.json",
+        "courses_offered.json"
+      ],
+      "reason": "Relevant verified sources retrieved with aligned metadata."
+    },
+    {
+      "id": "eval_07",
+      "category": "Fees",
+      "language": "english",
+      "expected_outcome": "answer",
+      "actual_status": "sufficient",
+      "pass": true,
+      "top_1_before": "fee_structures.json",
+      "top_1_before_bm25": 15.600555,
+      "top_1_after": "fee_structures.json",
+      "top_1_after_reliability": "verified_official",
+      "top_1_after_policy": true,
+      "top_1_after_bm25": 15.600555,
+      "top_3_sources": [
+        "fee_structures.json",
+        "courses_offered.json",
+        "courses_offered.json"
+      ],
+      "reason": "Relevant verified sources retrieved with aligned metadata."
+    },
+    {
+      "id": "eval_08",
+      "category": "Fees",
+      "language": "punjabi_gurmukhi",
+      "expected_outcome": "answer",
+      "actual_status": "sufficient",
+      "pass": true,
+      "top_1_before": "fee_structures.json",
+      "top_1_before_bm25": null,
+      "top_1_after": "fee_structures.json",
+      "top_1_after_reliability": "verified_official",
+      "top_1_after_policy": true,
+      "top_1_after_bm25": 14.500493,
+      "top_3_sources": [
+        "fee_structures.json",
+        "fee_structures.json",
+        "fee_structures.json"
+      ],
+      "reason": "Relevant verified sources retrieved with aligned metadata."
+    },
+    {
+      "id": "eval_09",
+      "category": "Fees",
+      "language": "roman_punjabi",
+      "expected_outcome": "answer",
+      "actual_status": "sufficient",
+      "pass": true,
+      "top_1_before": "fee_structures.json",
+      "top_1_before_bm25": 7.648177,
+      "top_1_after": "fee_structures.json",
+      "top_1_after_reliability": "verified_official",
+      "top_1_after_policy": true,
+      "top_1_after_bm25": 19.441176,
+      "top_3_sources": [
+        "fee_structures.json",
+        "fee_structures.json",
+        "fee_structures.json"
+      ],
+      "reason": "Relevant verified sources retrieved with aligned metadata."
+    },
+    {
+      "id": "eval_10",
+      "category": "Fees",
+      "language": "mixed_punjabi_english",
+      "expected_outcome": "answer",
+      "actual_status": "sufficient",
+      "pass": true,
+      "top_1_before": "fee_structures.json",
+      "top_1_before_bm25": 26.189031,
+      "top_1_after": "fee_structures.json",
+      "top_1_after_reliability": "verified_official",
+      "top_1_after_policy": true,
+      "top_1_after_bm25": 26.189031,
+      "top_3_sources": [
+        "fee_structures.json",
+        "admission_process.json",
+        "courses_offered.json"
+      ],
+      "reason": "Relevant verified sources retrieved with aligned metadata."
+    },
+    {
+      "id": "eval_11",
+      "category": "Courses and Branches",
+      "language": "english",
+      "expected_outcome": "answer",
+      "actual_status": "sufficient",
+      "pass": true,
+      "top_1_before": "courses_offered.json",
+      "top_1_before_bm25": 21.727356,
+      "top_1_after": "courses_offered.json",
+      "top_1_after_reliability": "verified_official",
+      "top_1_after_policy": true,
+      "top_1_after_bm25": 21.727356,
+      "top_3_sources": [
+        "courses_offered.json",
+        "courses_offered.json",
+        "courses_offered.json"
+      ],
+      "reason": "Relevant verified sources retrieved with aligned metadata."
+    },
+    {
+      "id": "eval_12",
+      "category": "Courses and Branches",
+      "language": "punjabi_gurmukhi",
+      "expected_outcome": "answer",
+      "actual_status": "sufficient",
+      "pass": true,
+      "top_1_before": "courses_offered.json",
+      "top_1_before_bm25": null,
+      "top_1_after": "courses_offered.json",
+      "top_1_after_reliability": "verified_official",
+      "top_1_after_policy": true,
+      "top_1_after_bm25": 39.119677,
+      "top_3_sources": [
+        "courses_offered.json",
+        "courses_offered.json",
+        "courses_offered.json"
+      ],
+      "reason": "Relevant verified sources retrieved with aligned metadata."
+    },
+    {
+      "id": "eval_13",
+      "category": "Faculty Information",
+      "language": "english",
+      "expected_outcome": "answer",
+      "actual_status": "sufficient",
+      "pass": true,
+      "top_1_before": "faculty.json",
+      "top_1_before_bm25": 23.684715,
+      "top_1_after": "faculty.json",
+      "top_1_after_reliability": "verified_official",
+      "top_1_after_policy": false,
+      "top_1_after_bm25": 25.181016,
+      "top_3_sources": [
+        "faculty.json",
+        "courses_offered.json",
+        "courses_offered.json"
+      ],
+      "reason": "Relevant verified sources retrieved with aligned metadata."
+    },
+    {
+      "id": "eval_14",
+      "category": "Faculty Information",
+      "language": "english",
+      "expected_outcome": "answer",
+      "actual_status": "sufficient",
+      "pass": true,
+      "top_1_before": "faculty.json",
+      "top_1_before_bm25": 20.543424,
+      "top_1_after": "faculty.json",
+      "top_1_after_reliability": "verified_official",
+      "top_1_after_policy": false,
+      "top_1_after_bm25": 28.622768,
+      "top_3_sources": [
+        "faculty.json",
+        "courses_offered.json",
+        "courses_offered.json"
+      ],
+      "reason": "Relevant verified sources retrieved with aligned metadata."
+    },
+    {
+      "id": "eval_15",
+      "category": "Departments",
+      "language": "english",
+      "expected_outcome": "answer",
+      "actual_status": "sufficient",
+      "pass": true,
+      "top_1_before": "faculty.json",
+      "top_1_before_bm25": 8.005492,
+      "top_1_after": "faculty.json",
+      "top_1_after_reliability": "verified_official",
+      "top_1_after_policy": false,
+      "top_1_after_bm25": 8.005492,
+      "top_3_sources": [
+        "faculty.json",
+        "faculty.json",
+        "faculty.json"
+      ],
+      "reason": "Relevant verified sources retrieved with aligned metadata."
+    },
+    {
+      "id": "eval_16",
+      "category": "Departments",
+      "language": "roman_punjabi",
+      "expected_outcome": "answer",
+      "actual_status": "sufficient",
+      "pass": true,
+      "top_1_before": "courses_offered.json",
+      "top_1_before_bm25": 8.268015,
+      "top_1_after": "faculty.json",
+      "top_1_after_reliability": "verified_official",
+      "top_1_after_policy": false,
+      "top_1_after_bm25": 16.124706,
+      "top_3_sources": [
+        "faculty.json",
+        "faculty.json",
+        "verified_facts.json"
+      ],
+      "reason": "Relevant verified sources retrieved with aligned metadata."
+    },
+    {
+      "id": "eval_17",
+      "category": "Syllabi and Study Schemes",
+      "language": "english",
+      "expected_outcome": "answer",
+      "actual_status": "sufficient",
+      "pass": true,
+      "top_1_before": "syllabi.json",
+      "top_1_before_bm25": 7.423785,
+      "top_1_after": "syllabi.json",
+      "top_1_after_reliability": "verified_official",
+      "top_1_after_policy": true,
+      "top_1_after_bm25": 7.423785,
+      "top_3_sources": [
+        "syllabi.json",
+        "syllabi.json",
+        "syllabi.json"
+      ],
+      "reason": "Relevant verified sources retrieved with aligned metadata."
+    },
+    {
+      "id": "eval_18",
+      "category": "Syllabi and Study Schemes",
+      "language": "english",
+      "expected_outcome": "insufficient_information",
+      "actual_status": "insufficient_information",
+      "pass": true,
+      "top_1_before": "faculty.json",
+      "top_1_before_bm25": 9.071207,
+      "top_1_after": "courses_offered.json",
+      "top_1_after_reliability": "verified_official",
+      "top_1_after_policy": true,
+      "top_1_after_bm25": 17.221293,
+      "top_3_sources": [
+        "courses_offered.json",
+        "faculty.json",
+        "courses_offered.json"
+      ],
+      "reason": "Indexed documents do not cover the requested academic scope (departments=['ECE'], semesters=[4])."
+    },
+    {
+      "id": "eval_19",
+      "category": "Syllabi and Study Schemes",
+      "language": "mixed_punjabi_english",
+      "expected_outcome": "insufficient_information",
+      "actual_status": "insufficient_information",
+      "pass": true,
+      "top_1_before": "faculty.json",
+      "top_1_before_bm25": 7.595182,
+      "top_1_after": "faculty.json",
+      "top_1_after_reliability": "verified_official",
+      "top_1_after_policy": false,
+      "top_1_after_bm25": 7.595182,
+      "top_3_sources": [
+        "faculty.json",
+        "courses_offered.json",
+        "courses_offered.json"
+      ],
+      "reason": "Indexed documents do not cover the requested academic scope (departments=['CE'], semesters=[6])."
+    },
+    {
+      "id": "eval_20",
+      "category": "Historical Information",
+      "language": "english",
+      "expected_outcome": "answer",
+      "actual_status": "sufficient",
+      "pass": true,
+      "top_1_before": "syllabi.json",
+      "top_1_before_bm25": 8.917633,
+      "top_1_after": "syllabi.json",
+      "top_1_after_reliability": "verified_official",
+      "top_1_after_policy": false,
+      "top_1_after_bm25": 10.012844,
+      "top_3_sources": [
+        "syllabi.json",
+        "syllabi.json",
+        "syllabi.json"
+      ],
+      "reason": "Relevant verified sources retrieved with aligned metadata."
+    },
+    {
+      "id": "eval_21",
+      "category": "Historical Information",
+      "language": "punjabi_gurmukhi",
+      "expected_outcome": "answer",
+      "actual_status": "sufficient",
+      "pass": true,
+      "top_1_before": "syllabi.json",
+      "top_1_before_bm25": 1.46261,
+      "top_1_after": "syllabi.json",
+      "top_1_after_reliability": "verified_official",
+      "top_1_after_policy": false,
+      "top_1_after_bm25": 8.765098,
+      "top_3_sources": [
+        "syllabi.json",
+        "syllabi.json",
+        "syllabi.json"
+      ],
+      "reason": "Relevant verified sources retrieved with aligned metadata."
+    },
+    {
+      "id": "eval_22",
+      "category": "Placements",
+      "language": "english",
+      "expected_outcome": "answer",
+      "actual_status": "sufficient",
+      "pass": true,
+      "top_1_before": "verified_facts.json",
+      "top_1_before_bm25": 25.51679,
+      "top_1_after": "verified_facts.json",
+      "top_1_after_reliability": "verified_official",
+      "top_1_after_policy": false,
+      "top_1_after_bm25": 25.51679,
+      "top_3_sources": [
+        "verified_facts.json",
+        "documents/Placement_Brochure_2026.pdf",
+        "tnp_data.json"
+      ],
+      "reason": "Relevant verified sources retrieved with aligned metadata."
+    },
+    {
+      "id": "eval_23",
+      "category": "Placements",
+      "language": "roman_punjabi",
+      "expected_outcome": "answer",
+      "actual_status": "sufficient",
+      "pass": true,
+      "top_1_before": "documents/Placement_Brochure_2026.pdf",
+      "top_1_before_bm25": 14.222068,
+      "top_1_after": "documents/Placement_Brochure_2026.pdf",
+      "top_1_after_reliability": "verified_official",
+      "top_1_after_policy": false,
+      "top_1_after_bm25": 25.534092,
+      "top_3_sources": [
+        "documents/Placement_Brochure_2026.pdf",
+        "tnp_data.json",
+        "documents/Placement_Brochure_2026.pdf"
+      ],
+      "reason": "Relevant verified sources retrieved with aligned metadata."
+    },
+    {
+      "id": "eval_24",
+      "category": "Notices and Circulars",
+      "language": "english",
+      "expected_outcome": "answer",
+      "actual_status": "sufficient",
+      "pass": true,
+      "top_1_before": "notices.json",
+      "top_1_before_bm25": 33.405588,
+      "top_1_after": "notices.json",
+      "top_1_after_reliability": "verified_official",
+      "top_1_after_policy": true,
+      "top_1_after_bm25": 33.405588,
+      "top_3_sources": [
+        "notices.json",
+        "notices.json",
+        "notices.json"
+      ],
+      "reason": "Relevant verified sources retrieved with aligned metadata."
+    },
+    {
+      "id": "eval_25",
+      "category": "Hostel",
+      "language": "english",
+      "expected_outcome": "answer",
+      "actual_status": "sufficient",
+      "pass": true,
+      "top_1_before": "verified_facts.json",
+      "top_1_before_bm25": 16.871706,
+      "top_1_after": "verified_facts.json",
+      "top_1_after_reliability": "verified_official",
+      "top_1_after_policy": true,
+      "top_1_after_bm25": 16.871706,
+      "top_3_sources": [
+        "verified_facts.json",
+        "verified_facts.json",
+        "verified_facts.json"
+      ],
+      "reason": "Relevant verified sources retrieved with aligned metadata."
+    },
+    {
+      "id": "eval_26",
+      "category": "Examination Rules",
+      "language": "english",
+      "expected_outcome": "answer",
+      "actual_status": "sufficient",
+      "pass": true,
+      "top_1_before": "datesheets.json",
+      "top_1_before_bm25": 18.881832,
+      "top_1_after": "datesheets.json",
+      "top_1_after_reliability": "verified_official",
+      "top_1_after_policy": true,
+      "top_1_after_bm25": 18.881832,
+      "top_3_sources": [
+        "datesheets.json",
+        "verified_facts.json",
+        "datesheets.json"
+      ],
+      "reason": "Relevant verified sources retrieved with aligned metadata."
+    },
+    {
+      "id": "eval_27",
+      "category": "Institutional Overview",
+      "language": "english",
+      "expected_outcome": "answer",
+      "actual_status": "sufficient",
+      "pass": true,
+      "top_1_before": "documents/Placement_Brochure_2026.pdf",
+      "top_1_before_bm25": 20.197434,
+      "top_1_after": "documents/Placement_Brochure_2026.pdf",
+      "top_1_after_reliability": "verified_official",
+      "top_1_after_policy": false,
+      "top_1_after_bm25": 20.197434,
+      "top_3_sources": [
+        "documents/Placement_Brochure_2026.pdf",
+        "verified_facts.json",
+        "verified_facts.json"
+      ],
+      "reason": "Relevant verified sources retrieved with aligned metadata."
+    },
+    {
+      "id": "eval_28",
+      "category": "Out of Scope",
+      "language": "english",
+      "expected_outcome": "insufficient_information",
+      "actual_status": "insufficient_information",
+      "pass": true,
+      "top_1_before": "datesheets.json",
+      "top_1_before_bm25": 5.765719,
+      "top_1_after": "datesheets.json",
+      "top_1_after_reliability": "verified_official",
+      "top_1_after_policy": true,
+      "top_1_after_bm25": 5.765719,
+      "top_3_sources": [
+        "datesheets.json",
+        "datesheets.json",
+        "notices.json"
+      ],
+      "reason": "Low semantic and keyword match confidence (best_dense=0.495, best_bm25=5.96, overlap=0.12)."
+    }
+  ]
+}

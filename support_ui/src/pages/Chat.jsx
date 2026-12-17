@@ -69,7 +69,7 @@ function formatDuration(sec) {
   return `${mins}:${rem}`;
 }
 
-export default function Chat({ phone, sessionId, onBack, onSelectSession }) {
+export default function Chat({ phone, sessionId, onSelectSession }) {
   const [sessions, setSessions] = useState([]);
   const [messages, setMessages] = useState([]);
   const [query, setQuery] = useState("");

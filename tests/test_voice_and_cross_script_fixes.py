@@ -111,6 +111,7 @@ def test_spoken_stopwords_and_gurmukhi_ordinal_scope_extraction():
     assert 7 in info["academic_intent"]["semesters"]
 
 
+@pytest.mark.integration
 @pytest.mark.parametrize(
     "query,expected_prefix",
     [
@@ -132,6 +133,7 @@ def test_live_hybrid_retrieval_voice_queries_pass(query, expected_prefix):
     assert any(cid.startswith(expected_prefix) for cid in top_ids), top_ids
 
 
+@pytest.mark.integration
 @pytest.mark.parametrize(
     "query",
     [

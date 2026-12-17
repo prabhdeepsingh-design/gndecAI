@@ -33,6 +33,7 @@ def voice_env(monkeypatch):
     monkeypatch.setenv("GROQ_API_KEY", "gsk_test_dummy_stage2_key")
     monkeypatch.setenv("GEMINI_API_KEY", "AIza_dummy_primary_key_123456")
     monkeypatch.setenv("GEMINI_API_KEY_SECONDARY", "AIza_dummy_secondary_key_654321")
+    monkeypatch.setenv("GEMINI_TTS_BACKUP_API_KEY", "")
     monkeypatch.setenv("FRONTEND_URLS", "http://localhost:5173,http://127.0.0.1:5173")
     monkeypatch.setattr(cfg_mod, "_settings", cfg_mod.load_settings(reload_env=False, env_file=None))
     voice_mod.clear_tts_cache()

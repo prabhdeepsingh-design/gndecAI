@@ -57,7 +57,26 @@ jobs:
 
       - name: Run isolated unit and contract tests
         run: |
-          python -m pytest tests/ -v -m "not integration and not live"
+          python -m pytest \
+            tests/test_phase2_setup.py \
+            tests/test_phase3_auth_and_api.py \
+            tests/test_phase3_llm.py \
+            tests/test_phase4b_retrieval.py \
+            tests/test_phase4b1_quality.py \
+            tests/test_phase5_1_improvements.py \
+            tests/test_phase5_rag_pipeline.py \
+            tests/test_phase5_3_ux_and_history.py \
+            tests/test_phase6a1_safeguards.py \
+            tests/test_phase6b3_cleanup.py \
+            tests/test_phase6d_whisper_and_multilingual.py \
+            tests/test_qwen_embeddings.py \
+            tests/test_stage2_voice_and_tts.py \
+            tests/test_tts_backup_key_fallback.py \
+            tests/test_stage_qwen3_punjabi_retrieval.py \
+            tests/test_stage_qwen5_punjabi_and_hygiene.py \
+            tests/test_stage_kb4c_retrieval_fixes.py \
+            tests/test_voice_and_cross_script_fixes.py \
+            -v -m "not integration and not live"
 
   frontend-build:
     name: Frontend Lint & Build

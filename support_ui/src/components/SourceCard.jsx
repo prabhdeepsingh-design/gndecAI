@@ -1,7 +1,5 @@
 import { AlertTriangle, ExternalLink, FileText, Folder } from "lucide-react";
-import { deduplicateSources, resolveTrustLabel } from "../utils/sources";
-
-export { deduplicateSources, resolveTrustLabel };
+import { resolveTrustLabel } from "../utils/sources";
 
 export default function SourceCard({ s, index }) {
   const rawFile = s.file_name || s.source_file || s.metadata?.source_file || "";

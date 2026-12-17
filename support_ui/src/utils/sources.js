@@ -59,9 +59,6 @@ export function deduplicateSources(sources) {
     if (!s || typeof s !== "object") continue;
     const rawFile = s.file_name || s.source_file || s.metadata?.source_file || "";
     const fileName = rawFile ? rawFile.split(/[\\/]/).pop() : "GNDEC Record";
-    const section = s.section || s.metadata?.section || "";
-    const docUrl = s.doc_url || s.metadata?.doc_url || s.metadata?.url || "";
-    const pageRef = s.page_ref || s.metadata?.page_ref || "";
     const trustLabel = resolveTrustLabel(s);
     const hasFeeConflict = Boolean(s.has_fee_conflict ?? s.metadata?.has_fee_conflict);
     const parentId = (s.parent_doc_id || s.metadata?.parent_doc_id || "").trim();

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useId, useRef } from "react";
 import { FileText, LoaderCircle, Pause, Play, RotateCcw, Square, Volume2 } from "lucide-react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -7,6 +7,12 @@ import { deduplicateSources } from "../utils/sources";
 import { synthesizeSpeech } from "../api";
 
 const STOP_ALL_AUDIO_EVENT = "gndec-stop-all-audio";
+
+function stripMarkdownNode(props) {
+  const rest = { ...props };
+  delete rest.node;
+  return rest;
+}
 
 // The Avatar Orb mini version
 function OrbAvatar() {
@@ -38,7 +44,8 @@ export default function MessageBubble({ role, text, sources = [], lang = "auto",
   const audioRef = useRef(null);
   const cachedAudioUrlRef = useRef("");
   const usingBrowserSpeechRef = useRef(false);
-  const instanceIdRef = useRef(Math.random().toString(36).slice(2));
+  const instanceId = useId();
+  const instanceIdRef = useRef(instanceId);
 
   const displaySources = isAssistant ? deduplicateSources(sources) : [];
 
@@ -336,25 +343,25 @@ export default function MessageBubble({ role, text, sources = [], lang = "auto",
                   <ReactMarkdown
                     remarkPlugins={[remarkGfm]}
                     components={{
-                      table: ({ node, ...props }) => (
+                      table: (props) => (
                         <div className="overflow-x-auto my-3 rounded-lg border border-gray-300 shadow-xs">
-                          <table className="min-w-full text-xs text-left border-collapse" {...props} />
+                          <table className="min-w-full text-xs text-left border-collapse" {...stripMarkdownNode(props)} />
                         </div>
                       ),
-                      thead: ({ node, ...props }) => (
-                        <thead className="bg-[#f1f5f7] border-b border-gray-300" {...props} />
+                      thead: (props) => (
+                        <thead className="bg-[#f1f5f7] border-b border-gray-300" {...stripMarkdownNode(props)} />
                       ),
-                      th: ({ node, ...props }) => (
-                        <th className="border-r border-gray-300 px-3 py-2 font-semibold text-gray-800 last:border-r-0 whitespace-nowrap" {...props} />
+                      th: (props) => (
+                        <th className="border-r border-gray-300 px-3 py-2 font-semibold text-gray-800 last:border-r-0 whitespace-nowrap" {...stripMarkdownNode(props)} />
                       ),
-                      td: ({ node, ...props }) => (
-                        <td className="border-b border-r border-gray-200 px-3 py-1.5 text-gray-700 last:border-r-0" {...props} />
+                      td: (props) => (
+                        <td className="border-b border-r border-gray-200 px-3 py-1.5 text-gray-700 last:border-r-0" {...stripMarkdownNode(props)} />
                       ),
-                      tr: ({ node, ...props }) => (
-                        <tr className="even:bg-gray-50/75 hover:bg-blue-50/50 transition-colors" {...props} />
+                      tr: (props) => (
+                        <tr className="even:bg-gray-50/75 hover:bg-blue-50/50 transition-colors" {...stripMarkdownNode(props)} />
                       ),
-                      a: ({ node, ...props }) => (
-                        <a className="text-[#0066b3] underline font-medium hover:text-[#004f8a]" target="_blank" rel="noopener noreferrer" {...props} />
+                      a: (props) => (
+                        <a className="text-[#0066b3] underline font-medium hover:text-[#004f8a]" target="_blank" rel="noopener noreferrer" {...stripMarkdownNode(props)} />
                       ),
                     }}
                   >

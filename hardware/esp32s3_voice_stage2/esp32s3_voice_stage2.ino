@@ -1,5 +1,5 @@
 /*
- * Stage 2.2 — ESP32-S3 GNDEC Voice Assistant Backend Integration
+ * Stage 2.2 â€” ESP32-S3 GNDEC Voice Assistant Backend Integration
  *
  * Hardware:
  *   INMP441 Mic:  BCLK=GPIO4, WS=GPIO5, SD=GPIO6 (RX)
@@ -492,7 +492,7 @@ bool callTTS(const String &text) {
   }
   int len = http.getSize();
   Serial.printf("TTS WAV size: %d bytes\n", len);
-  if (len > 0 && len < 5 * 1024 * 1024) { // 5 MB max
+  if (len > 0 && len < 7 * 1024 * 1024) { // 5 MB max
     ttsBuffer = (uint8_t*)ps_malloc((size_t)len);
     if (!ttsBuffer) {
       Serial.println("ERROR: ps_malloc failed for TTS buffer");

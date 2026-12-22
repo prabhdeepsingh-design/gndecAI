@@ -28,7 +28,7 @@ logger = logging.getLogger(__name__)
 
 MAX_AUDIO_FILE_SIZE = 25 * 1024 * 1024  # 25 MB
 MAX_TTS_INPUT_CHARS = 3000
-MAX_TTS_SPOKEN_CHARS = 700
+MAX_TTS_SPOKEN_CHARS = 2000
 _TTS_CACHE_MAX_ITEMS = 64
 
 ALLOWED_AUDIO_MIMES: dict[str, str] = {
@@ -476,6 +476,99 @@ def _extract_sample_rate(mime_type: str, default: int = 24000) -> int:
     return default
 
 
+_EDGE_TTS_VOICE_MAP: dict[str, str] = {
+    "pa-IN": "pa-IN-GurpreetNeural",
+    "hi-IN": "hi-IN-SwaraNeural",
+    "en-IN": "en-IN-NeerjaNeural",
+}
+
+
+def synthesize_with_edge_tts_sync(clean_text: str, tts_lang: str) -> tuple[bytes, str]:
+    """Fallback free cloud TTS via `edge-tts` + `miniaudio`, returning 24 kHz 16-bit mono WAV."""
+    import asyncio
+    import edge_tts
+    import miniaudio
+
+    edge_voice = _EDGE_TTS_VOICE_MAP.get(tts_lang, "en-IN-NeerjaNeural")
+
+    async def _fetch_mp3() -> bytes:
+        comm = edge_tts.Communicate(clean_text, edge_voice)
+        chunks: list[bytes] = []
+        async for msg in comm.stream():
+            if msg.get("type") == "audio" and msg.get("data"):
+                chunks.append(msg["data"])
+        return b"".join(chunks)
+
+    mp3_bytes = asyncio.run(_fetch_mp3())
+    if not mp3_bytes:
+        raise VoiceProviderError("Edge TTS returned an empty audio payload.", status_code=502)
+
+    decoded = miniaudio.decode(
+        mp3_bytes,
+        output_format=miniaudio.SampleFormat.SIGNED16,
+        nchannels=1,
+        sample_rate=24000,
+    )
+    wav_bytes = _pcm_to_wav_bytes(decoded.samples.tobytes(), sample_rate=24000, channels=1, sample_width=2)
+    return wav_bytes, edge_voice
+
+
+def synthesize_with_gtts_sync(clean_text: str, lang: str = "pa") -> tuple[bytes, str]:
+    """Free unlimited fallback TTS via `gTTS` + `miniaudio`, returning 24 kHz 16-bit mono WAV."""
+    import miniaudio
+    from gtts import gTTS
+
+    buf = io.BytesIO()
+    gTTS(clean_text, lang=lang).write_to_fp(buf)
+    mp3_bytes = buf.getvalue()
+    if not mp3_bytes:
+        raise VoiceProviderError("gTTS returned an empty audio payload.", status_code=502)
+
+    decoded = miniaudio.decode(
+        mp3_bytes,
+        output_format=miniaudio.SampleFormat.SIGNED16,
+        nchannels=1,
+        sample_rate=24000,
+    )
+    wav_bytes = _pcm_to_wav_bytes(decoded.samples.tobytes(), sample_rate=24000, channels=1, sample_width=2)
+    return wav_bytes, f"gtts-{lang}"
+
+
+def split_text_for_tts_chunks(clean_text: str, *, max_chunk_chars: int = 420) -> list[str]:
+    """Split cleaned text into sentence-aligned chunks for fast parallel TTS synthesis."""
+    text = (clean_text or "").strip()
+    if not text:
+        return []
+    sentences = [s.strip() for s in re.split(r"(?<=[.!?।])\s+", text) if s.strip()]
+    if not sentences:
+        return [text]
+
+    chunks: list[str] = []
+    current = ""
+    for sent in sentences:
+        if not current:
+            current = sent
+        elif len(current) + 1 + len(sent) <= max_chunk_chars:
+            current = f"{current} {sent}"
+        else:
+            chunks.append(current)
+            current = sent
+    if current:
+        chunks.append(current)
+    return chunks
+
+
+def wav_to_pcm_bytes(wav_bytes: bytes) -> bytes:
+    """Extract raw 16-bit PCM frames from a WAV payload."""
+    with wave.open(io.BytesIO(wav_bytes), "rb") as wf:
+        return wf.readframes(wf.getnframes())
+
+
+def pcm_to_wav_bytes(pcm_bytes: bytes, *, sample_rate: int = 24000) -> bytes:
+    """Wrap raw 16-bit mono PCM bytes into a standard WAV container."""
+    return _pcm_to_wav_bytes(pcm_bytes, sample_rate=sample_rate, channels=1, sample_width=2)
+
+
 def clear_tts_cache() -> None:
     """Clear in-memory TTS audio cache (used by tests or reset paths)."""
     with _tts_cache_lock:
@@ -501,7 +594,18 @@ def synthesize_speech_sync(
 
     api_keys = cfg.gemini_tts_api_keys()
     if not api_keys:
-        raise VoiceConfigError("GEMINI_API_KEY not configured for cloud text-to-speech.")
+        try:
+            wav_bytes, edge_voice = synthesize_with_edge_tts_sync(clean_text, tts_lang)
+            return {
+                "audio_bytes": wav_bytes,
+                "media_type": "audio/wav",
+                "model": f"edge-tts/{edge_voice}",
+                "language": tts_lang,
+                "voice": edge_voice,
+                "cache_hit": False,
+            }
+        except Exception:
+            raise VoiceConfigError("GEMINI_API_KEY not configured for cloud text-to-speech.")
 
     model_name = cfg.gemini_tts_model
     voice_name = (voice or cfg.gemini_tts_voice or "Kore").strip()
@@ -522,74 +626,145 @@ def synthesize_speech_sync(
                 "cache_hit": True,
             }
 
-    last_error: Optional[VoiceError] = None
-    for idx, api_key in enumerate(api_keys):
+    # Use Edge TTS for English/Hindi (free, unlimited); route Punjabi (pa-IN) directly to Gemini TTS key chain
+    if tts_lang in ("en-IN", "hi-IN"):
         try:
-            client = _build_gemini_v1beta_client(api_key, timeout_sec=cfg.tts_timeout_sec)
-            resp = client.models.generate_content(
-                model=model_name,
-                contents=f"{instruction}\n{clean_text}",
-                config=types.GenerateContentConfig(
-                    response_modalities=["AUDIO"],
-                    speech_config=types.SpeechConfig(
-                        language_code=tts_lang,
-                        voice_config=types.VoiceConfig(
-                            prebuilt_voice_config=types.PrebuiltVoiceConfig(voice_name=voice_name)
-                        ),
-                    ),
-                ),
-            )
-            candidates = getattr(resp, "candidates", None) or []
-            parts = getattr(getattr(candidates[0], "content", None), "parts", None) if candidates else None
-            inline_data = getattr(parts[0], "inline_data", None) if parts else None
-            raw_audio = getattr(inline_data, "data", None)
-            raw_mime = (getattr(inline_data, "mime_type", None) or "").lower()
-            if not raw_audio:
-                raise VoiceProviderError("Gemini TTS returned an empty audio payload.", status_code=502)
-
-            if isinstance(raw_audio, str):
-                import base64
-
-                raw_audio = base64.b64decode(raw_audio)
-
-            if raw_audio.startswith(b"RIFF") or "wav" in raw_mime:
-                wav_bytes = raw_audio
-            else:
-                wav_bytes = _pcm_to_wav_bytes(
-                    raw_audio,
-                    sample_rate=_extract_sample_rate(raw_mime, default=24000),
-                )
-
+            wav_bytes, edge_voice = synthesize_with_edge_tts_sync(clean_text, tts_lang)
             with _tts_cache_lock:
                 _tts_audio_cache[cache_key] = wav_bytes
                 _tts_audio_cache.move_to_end(cache_key)
                 while len(_tts_audio_cache) > _TTS_CACHE_MAX_ITEMS:
                     _tts_audio_cache.popitem(last=False)
-
             return {
                 "audio_bytes": wav_bytes,
                 "media_type": "audio/wav",
-                "model": model_name,
+                "model": f"edge-tts/{edge_voice}",
                 "language": tts_lang,
-                "voice": voice_name,
+                "voice": edge_voice,
                 "cache_hit": False,
             }
-        except VoiceError as exc:
-            last_error = exc
-            if idx + 1 < len(api_keys) and isinstance(exc, (VoiceRateLimitError, VoiceTimeoutError, VoiceProviderError)):
-                logger.warning(
-                    "Gemini TTS failed on key #%d (%s); falling back to next key",
-                    idx + 1,
-                    type(exc).__name__,
+        except Exception as edge_exc:
+            logger.warning("Edge TTS failed (%s); falling back to Gemini TTS", type(edge_exc).__name__)
+
+    candidate_models = [model_name]
+    if "gemini-2.5-flash-tts" not in candidate_models:
+        candidate_models.append("gemini-2.5-flash-tts")
+
+    last_error: Optional[VoiceError] = None
+    for idx, api_key in enumerate(api_keys):
+        for current_model in candidate_models:
+            try:
+                client = _build_gemini_v1beta_client(api_key, timeout_sec=cfg.tts_timeout_sec)
+                resp = client.models.generate_content(
+                    model=current_model,
+                    contents=f"{instruction}\n{clean_text}",
+                    config=types.GenerateContentConfig(
+                        response_modalities=["AUDIO"],
+                        speech_config=types.SpeechConfig(
+                            language_code=tts_lang,
+                            voice_config=types.VoiceConfig(
+                                prebuilt_voice_config=types.PrebuiltVoiceConfig(voice_name=voice_name)
+                            ),
+                        ),
+                    ),
                 )
-                continue
-            raise
-        except Exception as exc:
-            mapped = _map_gemini_error(exc, operation="text-to-speech")
-            last_error = mapped
-            if idx + 1 < len(api_keys) and isinstance(mapped, (VoiceRateLimitError, VoiceTimeoutError, VoiceProviderError)):
-                logger.warning("Gemini TTS failed on key #%d (%s); falling back to next key", idx + 1, type(mapped).__name__)
-                continue
-            raise mapped from exc
+                candidates = getattr(resp, "candidates", None) or []
+                parts = getattr(getattr(candidates[0], "content", None), "parts", None) if candidates else None
+                inline_data = getattr(parts[0], "inline_data", None) if parts else None
+                raw_audio = getattr(inline_data, "data", None)
+                raw_mime = (getattr(inline_data, "mime_type", None) or "").lower()
+                if not raw_audio:
+                    raise VoiceProviderError("Gemini TTS returned an empty audio payload.", status_code=502)
+
+                if isinstance(raw_audio, str):
+                    import base64
+
+                    raw_audio = base64.b64decode(raw_audio)
+
+                if raw_audio.startswith(b"RIFF") or "wav" in raw_mime:
+                    wav_bytes = raw_audio
+                else:
+                    wav_bytes = _pcm_to_wav_bytes(
+                        raw_audio,
+                        sample_rate=_extract_sample_rate(raw_mime, default=24000),
+                    )
+
+                with _tts_cache_lock:
+                    _tts_audio_cache[cache_key] = wav_bytes
+                    _tts_audio_cache.move_to_end(cache_key)
+                    while len(_tts_audio_cache) > _TTS_CACHE_MAX_ITEMS:
+                        _tts_audio_cache.popitem(last=False)
+
+                return {
+                    "audio_bytes": wav_bytes,
+                    "media_type": "audio/wav",
+                    "model": current_model,
+                    "language": tts_lang,
+                    "voice": voice_name,
+                    "cache_hit": False,
+                }
+            except VoiceError as exc:
+                last_error = exc
+                if isinstance(exc, (VoiceRateLimitError, VoiceTimeoutError, VoiceProviderError)):
+                    logger.warning(
+                        "Gemini TTS (%s) failed on key #%d (%s); trying next model/key",
+                        current_model,
+                        idx + 1,
+                        type(exc).__name__,
+                    )
+                    continue
+                raise
+            except Exception as exc:
+                mapped = _map_gemini_error(exc, operation="text-to-speech")
+                last_error = mapped
+                if isinstance(mapped, (VoiceRateLimitError, VoiceTimeoutError, VoiceProviderError)):
+                    logger.warning(
+                        "Gemini TTS (%s) failed on key #%d (%s); trying next model/key",
+                        current_model,
+                        idx + 1,
+                        type(mapped).__name__,
+                    )
+                    continue
+                raise mapped from exc
+
+    if isinstance(last_error, (VoiceRateLimitError, VoiceTimeoutError, VoiceProviderError)):
+        if tts_lang == "pa-IN":
+            try:
+                logger.warning("All Gemini TTS keys exhausted (%s); falling back to gTTS (pa)", type(last_error).__name__)
+                wav_bytes, gtts_voice = synthesize_with_gtts_sync(clean_text, lang="pa")
+                with _tts_cache_lock:
+                    _tts_audio_cache[cache_key] = wav_bytes
+                    _tts_audio_cache.move_to_end(cache_key)
+                    while len(_tts_audio_cache) > _TTS_CACHE_MAX_ITEMS:
+                        _tts_audio_cache.popitem(last=False)
+                return {
+                    "audio_bytes": wav_bytes,
+                    "media_type": "audio/wav",
+                    "model": "gtts/pa",
+                    "language": tts_lang,
+                    "voice": gtts_voice,
+                    "cache_hit": False,
+                }
+            except Exception as gtts_exc:
+                logger.warning("gTTS Punjabi fallback failed: %s", type(gtts_exc).__name__)
+        else:
+            try:
+                logger.warning("All Gemini TTS keys exhausted (%s); falling back to Edge TTS", type(last_error).__name__)
+                wav_bytes, edge_voice = synthesize_with_edge_tts_sync(clean_text, tts_lang)
+                with _tts_cache_lock:
+                    _tts_audio_cache[cache_key] = wav_bytes
+                    _tts_audio_cache.move_to_end(cache_key)
+                    while len(_tts_audio_cache) > _TTS_CACHE_MAX_ITEMS:
+                        _tts_audio_cache.popitem(last=False)
+                return {
+                    "audio_bytes": wav_bytes,
+                    "media_type": "audio/wav",
+                    "model": f"edge-tts/{edge_voice}",
+                    "language": tts_lang,
+                    "voice": edge_voice,
+                    "cache_hit": False,
+                }
+            except Exception as edge_exc:
+                logger.warning("Edge TTS fallback failed: %s", type(edge_exc).__name__)
 
     raise last_error or VoiceProviderError("Gemini TTS failed.", status_code=502)

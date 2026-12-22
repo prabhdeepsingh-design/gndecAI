@@ -37,9 +37,14 @@ from .voice import (
     MAX_TTS_INPUT_CHARS,
     VoiceError,
     normalize_mime_type,
+    pcm_to_wav_bytes,
     resolve_audio_extension,
+    resolve_tts_language,
+    sanitize_text_for_tts,
+    split_text_for_tts_chunks,
     synthesize_speech_sync,
     transcribe_audio_sync,
+    wav_to_pcm_bytes,
 )
 
 logging.basicConfig(level=logging.INFO)
@@ -342,6 +347,90 @@ async def text_to_speech(body: TTSRequest):
     except Exception:
         logger.exception("TTS failed unexpectedly")
         raise HTTPException(status_code=502, detail="Cloud text-to-speech service failed.")
+
+
+@app.post("/api/voice_ask")
+async def voice_ask(
+    request: Request,
+    phone: str = Query("esp32"),
+    session_id: str = Query("voice"),
+    lang: str = Query("auto"),
+    provider: str = Query("auto"),
+):
+    """
+    Single-request ESP32 endpoint: raw audio/wav -> STT -> RAG -> parallel sentence TTS -> single clean WAV.
+    Eliminates 2 extra Wi-Fi/TCP round-trips while keeping standard playWav() playback (zero I2S hum).
+    """
+    audio_bytes = await request.body()
+    if not audio_bytes:
+        raise HTTPException(status_code=400, detail="Audio recording is empty.")
+    if len(audio_bytes) > MAX_AUDIO_FILE_SIZE:
+        raise HTTPException(status_code=400, detail="Audio file exceeds the 25 MB limit.")
+
+    cfg = get_settings()
+    try:
+        stt = await asyncio.to_thread(
+            transcribe_audio_sync,
+            cfg=cfg,
+            audio_bytes=audio_bytes,
+            mime_type="audio/wav",
+            ext=".wav",
+            upload_name="esp32_rec.wav",
+            language=lang,
+            provider=provider,
+        )
+    except VoiceError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.detail)
+
+    transcript = (stt.get("text") or "").strip()
+    if not transcript:
+        raise HTTPException(status_code=422, detail="No clear speech recognized.")
+
+    logger.info("Voice ask transcript (%s/%s): %s", stt.get("provider"), stt.get("language"), transcript)
+
+    rag_res = await answer_sync(transcript, phone.strip() or "esp32", session_id.strip() or "voice", lang=lang)
+    answer = (rag_res.get("answer") or "").strip()
+    if not answer:
+        raise HTTPException(status_code=502, detail="Empty response from assistant.")
+
+    clean_text = sanitize_text_for_tts(answer)
+    if not clean_text:
+        raise HTTPException(status_code=400, detail="No speakable text found.")
+
+    tts_lang, _ = resolve_tts_language(clean_text, lang)
+    chunk_limit = 700 if tts_lang == "pa-IN" else 420
+    chunks = split_text_for_tts_chunks(clean_text, max_chunk_chars=chunk_limit)
+
+    try:
+        results = await asyncio.gather(
+            *[
+                asyncio.to_thread(
+                    synthesize_speech_sync,
+                    cfg=cfg,
+                    text=c,
+                    language=tts_lang,
+                )
+                for c in chunks
+            ]
+        )
+    except VoiceError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.detail)
+
+    from urllib.parse import quote
+
+    pcm_parts = [wav_to_pcm_bytes(r["audio_bytes"]) for r in results]
+    final_wav = pcm_to_wav_bytes(b"".join(pcm_parts), sample_rate=24000)
+
+    return Response(
+        content=final_wav,
+        media_type="audio/wav",
+        headers={
+            "X-TTS-Language": tts_lang,
+            "X-TTS-Chunks": str(len(chunks)),
+            "X-Transcript": quote(transcript[:400], safe=""),
+            "X-Answer": quote(answer[:1800], safe=""),
+        },
+    )
 
 
 @app.get("/api/history")

@@ -353,7 +353,8 @@ def transcribe_audio_sync(
     if chosen not in {"groq", "gemini", "auto"}:
         raise VoiceBadInputError(f"Unsupported transcription provider: {chosen}")
 
-    groq_ready = is_secret_configured(cfg.groq_api_key)
+    groq_keys = cfg.groq_voice_api_keys()
+    groq_ready = bool(groq_keys)
     gemini_keys = cfg.gemini_voice_api_keys()
     gemini_ready = bool(gemini_keys)
 
@@ -384,14 +385,32 @@ def transcribe_audio_sync(
     for idx, prov in enumerate(plan):
         try:
             if prov == "groq":
-                return transcribe_with_groq_sync(
-                    api_key=cfg.groq_api_key.strip(),
-                    timeout_sec=cfg.groq_timeout_sec,
-                    audio_bytes=audio_bytes,
-                    ext=ext,
-                    upload_name=upload_name,
-                    language=language,
-                )
+                last_groq_error: Optional[VoiceError] = None
+                for key_idx, groq_key in enumerate(groq_keys):
+                    try:
+                        return transcribe_with_groq_sync(
+                            api_key=groq_key,
+                            timeout_sec=cfg.groq_timeout_sec,
+                            audio_bytes=audio_bytes,
+                            ext=ext,
+                            upload_name=upload_name,
+                            language=language,
+                        )
+                    except VoiceBadInputError:
+                        raise
+                    except VoiceError as exc:
+                        last_groq_error = exc
+                        if key_idx + 1 < len(groq_keys) and isinstance(
+                            exc, (VoiceRateLimitError, VoiceTimeoutError, VoiceProviderError)
+                        ):
+                            logger.warning(
+                                "Groq STT failed on key #%d (%s); falling back to next key",
+                                key_idx + 1,
+                                type(exc).__name__,
+                            )
+                            continue
+                        raise
+                raise last_groq_error or VoiceProviderError("Groq transcription failed.", status_code=502)
             return transcribe_with_gemini_sync(
                 api_keys=gemini_keys,
                 model=cfg.gemini_stt_model,

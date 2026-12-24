@@ -187,13 +187,17 @@ def _record_llm_telemetry(
     return payload
 
 
-def _build_groq_client(settings: Settings) -> AsyncOpenAI:
-    if not is_secret_configured(settings.groq_api_key):
-        raise LLMConfigError(
-            "GROQ_API_KEY is missing or not configured. Add GROQ_API_KEY to your local `.env` file."
-        )
+def _build_groq_client(settings: Settings, *, api_key: Optional[str] = None) -> AsyncOpenAI:
+    key = (api_key or "").strip() if api_key else ""
+    if not key:
+        keys = settings.groq_api_keys()
+        if not keys:
+            raise LLMConfigError(
+                "GROQ_API_KEY is missing or not configured. Add GROQ_API_KEY to your local `.env` file."
+            )
+        key = keys[0]
     return AsyncOpenAI(
-        api_key=settings.groq_api_key.strip(),
+        api_key=key,
         base_url=settings.groq_base_url,
         max_retries=0,
         timeout=settings.groq_timeout_sec,
@@ -293,9 +297,20 @@ def _get_model_tiers(
     tiers: List[Tuple[str, AsyncOpenAI, str]] = []
     for prov in providers:
         if prov == "GROQ":
-            client = groq_client_override or _build_groq_client(cfg)
-            for model_name in _get_groq_candidate_models(cfg):
-                tiers.append(("GROQ", client, model_name))
+            candidate_models = _get_groq_candidate_models(cfg)
+            if groq_client_override is not None:
+                for model_name in candidate_models:
+                    tiers.append(("GROQ", groq_client_override, model_name))
+            else:
+                groq_keys = cfg.groq_api_keys()
+                if not groq_keys:
+                    raise LLMConfigError(
+                        "GROQ_API_KEY is missing or not configured. Add GROQ_API_KEY to your local `.env` file."
+                    )
+                for key in groq_keys:
+                    client = _build_groq_client(cfg, api_key=key)
+                    for model_name in candidate_models:
+                        tiers.append(("GROQ", client, model_name))
         elif prov == "NVIDIA":
             # Phase 3 disables NVIDIA unless explicitly configured in a later phase
             logger.info("NVIDIA provider skipped (not enabled in Phase 3 Groq-primary configuration).")
@@ -340,7 +355,7 @@ async def call_model_async(
 
     try:
         for provider_name, client, model_name in tier_list:
-            tier_key = f"{provider_name}:{model_name}"
+            tier_key = f"{provider_name}:{id(client)}:{model_name}"
             if tier_key in tried:
                 continue
             tried.add(tier_key)

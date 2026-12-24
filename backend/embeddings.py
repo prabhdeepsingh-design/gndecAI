@@ -508,8 +508,20 @@ class CloudflareQwenEmbeddingProvider:
         session: Optional[Any] = None,
     ) -> None:
         cfg = settings or get_settings()
-        self._account_id = (account_id if account_id is not None else cfg.cloudflare_account_id) or ""
-        self._api_token = (api_token if api_token is not None else cfg.cloudflare_api_token) or ""
+        if account_id is not None or api_token is not None:
+            acc = (account_id if account_id is not None else cfg.cloudflare_account_id) or ""
+            tok = (api_token if api_token is not None else cfg.cloudflare_api_token) or ""
+            self._credentials: list[tuple[str, str]] = (
+                [(acc.strip(), tok.strip())]
+                if is_secret_configured(acc) and is_secret_configured(tok)
+                else []
+            )
+            self._account_id = acc
+            self._api_token = tok
+        else:
+            self._credentials = cfg.cloudflare_credentials()
+            self._account_id = self._credentials[0][0] if self._credentials else (cfg.cloudflare_account_id or "")
+            self._api_token = self._credentials[0][1] if self._credentials else (cfg.cloudflare_api_token or "")
         self.model = (model or cfg.cloudflare_embedding_model).strip()
         self.dimension = int(dimension if dimension is not None else cfg.cloudflare_embedding_dimension)
         self.timeout_sec = float(
@@ -541,20 +553,54 @@ class CloudflareQwenEmbeddingProvider:
         if self.max_retries < 0:
             raise EmbeddingValidationError(f"max_retries must be >= 0, got {self.max_retries}.")
 
-    def _endpoint_url(self) -> str:
-        if not is_secret_configured(self._account_id) or not is_secret_configured(self._api_token):
+    def _endpoint_url(self, account_id: Optional[str] = None, api_token: Optional[str] = None) -> str:
+        acc = account_id if account_id is not None else self._account_id
+        tok = api_token if api_token is not None else self._api_token
+        if not is_secret_configured(acc) or not is_secret_configured(tok):
             raise EmbeddingConfigError(
                 "CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN must be configured in `.env`."
             )
         return (
-            f"https://api.cloudflare.com/client/v4/accounts/{self._account_id.strip()}"
+            f"https://api.cloudflare.com/client/v4/accounts/{acc.strip()}"
             f"/ai/run/{self.model}"
         )
 
     def _call_with_retry(self, batch: list[str]) -> list[list[float]]:
-        url = self._endpoint_url()
+        creds = self._credentials or (
+            [(self._account_id.strip(), self._api_token.strip())]
+            if is_secret_configured(self._account_id) and is_secret_configured(self._api_token)
+            else []
+        )
+        if not creds:
+            raise EmbeddingConfigError(
+                "CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN must be configured in `.env`."
+            )
+
+        last_cred_error: Optional[Exception] = None
+        for cred_idx, (acc_id, api_tok) in enumerate(creds):
+            try:
+                return self._call_single_credential_with_retry(batch, acc_id, api_tok)
+            except (EmbeddingDimensionError, EmbeddingValidationError, EmbeddingConfigError):
+                raise
+            except (EmbeddingRateLimitError, EmbeddingAPIError) as exc:
+                last_cred_error = exc
+                if cred_idx + 1 < len(creds):
+                    logger.warning(
+                        "Cloudflare embedding failed on account #%d (%s); failing over to secondary account",
+                        cred_idx + 1,
+                        type(exc).__name__,
+                    )
+                    continue
+                raise
+
+        raise EmbeddingAPIError(f"Cloudflare embedding failed: {last_cred_error}")
+
+    def _call_single_credential_with_retry(
+        self, batch: list[str], account_id: str, api_token: str
+    ) -> list[list[float]]:
+        url = self._endpoint_url(account_id, api_token)
         headers = {
-            "Authorization": f"Bearer {self._api_token.strip()}",
+            "Authorization": f"Bearer {api_token.strip()}",
             "Content-Type": "application/json",
         }
         # Conservative truncation <= 12,000 chars (~3,000-4,000 tokens)

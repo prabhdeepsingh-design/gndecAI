@@ -152,6 +152,9 @@ class Settings:
     frontend_urls: tuple[str, ...]
 
     # Cloud Voice Models & Timeouts (defaults kept after non-default fields)
+    groq_api_key_secondary: Optional[str] = field(default=None, repr=False)
+    cloudflare_account_id_secondary: Optional[str] = field(default=None, repr=False)
+    cloudflare_api_token_secondary: Optional[str] = field(default=None, repr=False)
     gemini_stt_model: str = "gemini-3.5-transcribe"
     gemini_tts_model: str = "gemini-3.8-flash-tts"
     gemini_tts_voice: str = "Kore"
@@ -163,11 +166,22 @@ class Settings:
         """Backwards-compatible alias for `groq_base_url`."""
         return self.groq_base_url
 
+    def cloudflare_credentials(self) -> list[tuple[str, str]]:
+        """Return configured Cloudflare (account_id, api_token) pairs (primary first, secondary fallback)."""
+        creds: list[tuple[str, str]] = []
+        for raw_id, raw_tok in (
+            (self.cloudflare_account_id, self.cloudflare_api_token),
+            (self.cloudflare_account_id_secondary, self.cloudflare_api_token_secondary),
+        ):
+            if is_secret_configured(raw_id) and is_secret_configured(raw_tok):
+                pair = (raw_id.strip(), raw_tok.strip())
+                if pair not in creds:
+                    creds.append(pair)
+        return creds
+
     @property
     def cloudflare_configured(self) -> bool:
-        return is_secret_configured(self.cloudflare_account_id) and is_secret_configured(
-            self.cloudflare_api_token
-        )
+        return bool(self.cloudflare_credentials())
 
     @property
     def active_embedding_model(self) -> str:
@@ -229,7 +243,34 @@ class Settings:
 
     @property
     def groq_configured(self) -> bool:
-        return is_secret_configured(self.groq_api_key)
+        return is_secret_configured(self.groq_api_key) or is_secret_configured(
+            self.groq_api_key_secondary
+        )
+
+    def groq_api_keys(self) -> list[str]:
+        """Return configured Groq API keys ordered for LLM usage (primary first, secondary fallback)."""
+        keys: list[str] = []
+        for raw in (self.groq_api_key, self.groq_api_key_secondary):
+            if is_secret_configured(raw):
+                cleaned = raw.strip()
+                if cleaned not in keys:
+                    keys.append(cleaned)
+        return keys
+
+    def groq_voice_api_keys(self) -> list[str]:
+        """
+        Return configured Groq API keys ordered for Whisper STT isolation.
+
+        Secondary key is tried first so voice transcription does not consume
+        the primary chat LLM quota, falling back to primary if needed.
+        """
+        keys: list[str] = []
+        for raw in (self.groq_api_key_secondary, self.groq_api_key):
+            if is_secret_configured(raw):
+                cleaned = raw.strip()
+                if cleaned not in keys:
+                    keys.append(cleaned)
+        return keys
 
     @property
     def nvidia_configured(self) -> bool:
@@ -403,6 +444,7 @@ def load_settings(*, reload_env: bool = False, env_file: Optional[Path] = ENV_FI
             p.upper() for p in _parse_csv(os.getenv("PROVIDER_PRIORITY"), ("GROQ",))
         ),
         groq_api_key=(os.getenv("GROQ_API_KEY") or "").strip() or None,
+        groq_api_key_secondary=(os.getenv("GROQ_API_KEY_SECONDARY") or "").strip() or None,
         groq_base_url=groq_base_url,
         groq_model=groq_model,
         groq_model_priority=tuple(ordered_groq_models),
@@ -422,6 +464,8 @@ def load_settings(*, reload_env: bool = False, env_file: Optional[Path] = ENV_FI
         embedding_provider=(os.getenv("EMBEDDING_PROVIDER", "cloudflare").strip() or "cloudflare").lower(),
         cloudflare_account_id=(os.getenv("CLOUDFLARE_ACCOUNT_ID") or "").strip() or None,
         cloudflare_api_token=(os.getenv("CLOUDFLARE_API_TOKEN") or "").strip() or None,
+        cloudflare_account_id_secondary=(os.getenv("CLOUDFLARE_ACCOUNT_ID_SECONDARY") or "").strip() or None,
+        cloudflare_api_token_secondary=(os.getenv("CLOUDFLARE_API_TOKEN_SECONDARY") or "").strip() or None,
         cloudflare_embedding_model=os.getenv("CLOUDFLARE_EMBEDDING_MODEL", "@cf/qwen/qwen3-embedding-0.6b").strip()
         or "@cf/qwen/qwen3-embedding-0.6b",
         cloudflare_embedding_dimension=_parse_int(

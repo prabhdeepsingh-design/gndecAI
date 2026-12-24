@@ -1,0 +1,46 @@
+services:
+  - type: web
+    name: gndec-ai-assistant
+    runtime: docker
+    dockerfilePath: ./Dockerfile.render
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: ALLOW_LOCAL_MODELS
+        value: "false"
+      - key: ACTIVE_INDEX_MODE
+        value: sample
+      - key: USE_SQLITE
+        value: "true"
+      - key: SQLITE_DB_PATH
+        value: data/gndec_assistant.db
+      - key: MODEL_PROVIDER
+        value: GROQ
+      - key: PROVIDER_PRIORITY
+        value: GROQ
+      - key: EMBEDDING_PROVIDER
+        value: cloudflare
+      - key: CLOUDFLARE_EMBEDDING_MODEL
+        value: "@cf/qwen/qwen3-embedding-0.6b"
+      - key: CLOUDFLARE_EMBEDDING_DIMENSION
+        value: "1024"
+      - key: GROQ_API_KEY
+        sync: false
+      - key: CLOUDFLARE_ACCOUNT_ID
+        sync: false
+      - key: CLOUDFLARE_API_TOKEN
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: API_KEY
+        sync: false
+      - key: SESSION_SECRET
+        sync: false
+      - key: FRONTEND_URLS
+        sync: false
+      - key: SQLITE_DB_URL
+        sync: false
+      - key: FAISS_INDEX_URL
+        sync: false

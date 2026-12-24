@@ -1,0 +1,50 @@
+# Lightweight Render Free-Tier Dockerfile (512 MB RAM safe)
+# Uses requirements-cloud.txt (no PyTorch / sentence-transformers) and builds React UI.
+
+# -------------------------------
+# Stage 1: Build React Frontend
+# -------------------------------
+FROM node:20-slim AS frontend-builder
+WORKDIR /app/support_ui
+COPY support_ui/package*.json ./
+RUN npm ci || npm install
+COPY support_ui/ ./
+RUN npm run build
+
+# -------------------------------
+# Stage 2: Minimal Python Runtime
+# -------------------------------
+FROM python:3.11-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    OMP_NUM_THREADS=1 \
+    OPENBLAS_NUM_THREADS=1 \
+    MKL_NUM_THREADS=1
+
+WORKDIR /app
+
+COPY requirements-cloud.txt .
+RUN pip install --no-cache-dir --upgrade pip \
+    && pip install --no-cache-dir -r requirements-cloud.txt
+
+COPY backend ./backend
+COPY data/sample_index ./data/sample_index
+COPY --from=frontend-builder /app/support_ui/dist ./support_ui/dist
+
+# Ensure required runtime directories exist
+RUN mkdir -p /app/data/sample_index /app/data/backups
+
+EXPOSE 8000
+
+# Optional: auto-download gitignored index files on boot if URLs are provided in Render env vars
+CMD ["sh", "-c", "\
+if [ ! -f /app/data/gndec_assistant.db ] && [ -n \"$SQLITE_DB_URL\" ]; then \
+  echo 'Downloading gndec_assistant.db...'; \
+  python -c \"import os, urllib.request; urllib.request.urlretrieve(os.environ['SQLITE_DB_URL'], '/app/data/gndec_assistant.db')\"; \
+fi; \
+if [ ! -f /app/data/sample_index/phase4b_sample.faiss ] && [ -n \"$FAISS_INDEX_URL\" ]; then \
+  echo 'Downloading phase4b_sample.faiss...'; \
+  python -c \"import os, urllib.request; urllib.request.urlretrieve(os.environ['FAISS_INDEX_URL'], '/app/data/sample_index/phase4b_sample.faiss')\"; \
+fi; \
+exec uvicorn backend.app:app --host 0.0.0.0 --port ${PORT:-8000}"]

@@ -29,6 +29,7 @@ from ..query_normalizer import (
     normalize_query_for_retrieval,
 )
 from ..verify import strip_scrape_leaks
+from .citations import normalize_inline_citations
 from .contracts import VerificationInput, VerificationOutput, VerificationStatus
 from .generation import build_abstention_message
 
@@ -38,6 +39,7 @@ _EMAIL_RE = re.compile(r"\b[\w.+-]+@[\w-]+\.[\w.-]+\b", re.IGNORECASE)
 _URL_RE = re.compile(r"https?://[^\s)\]>\"']+", re.IGNORECASE)
 _THINK_TAG_RE = re.compile(r"<think>[\s\S]*?(?:</think>|\Z)", re.IGNORECASE)
 _NUM_TOKEN_RE = re.compile(r"(?:\b\d{1,3}(?:,\d{3})+|\b\d+)(?:\.\d+)?%?")
+_ACADEMIC_YEAR_RANGE_RE = re.compile(r"\b((?:19|20)\d{2})\s*[-–—/]\s*(\d{2})\b")
 _HOD_CLAIM_RE = re.compile(
     r"(?i)(?:is\s+(?:currently\s+)?(?:the\s+)?(?:hod|head\s+of\s+(?:the\s+)?department)|"
     r"head\s+of\s+(?:the\s+)?department\s*\(?hod\)?\s+is)"
@@ -182,9 +184,23 @@ def _normalize_number(tok: str) -> str:
     return tok.translate(INDIC_DIGIT_MAP).replace(",", "").strip().lower()
 
 
+def _strip_academic_year_range_suffix(text: str) -> str:
+    """Keep the 4-digit start year of consecutive academic-year spans (e.g. 2026-27 -> 2026)
+    so the 2-digit suffix is not falsely flagged as an unsupported standalone number."""
+    def _repl(match: re.Match[str]) -> str:
+        start_year = int(match.group(1))
+        end_suffix = int(match.group(2))
+        if end_suffix == (start_year + 1) % 100:
+            return match.group(1)
+        return match.group(0)
+
+    return _ACADEMIC_YEAR_RANGE_RE.sub(_repl, text)
+
+
 def _extract_groundable_numbers(text: str) -> set[str]:
     cleaned = _clean_for_verification(text)
     cleaned = re.sub(r"(?m)^\s*\d+[.)]\s+", " ", cleaned)
+    cleaned = _strip_academic_year_range_suffix(cleaned)
     nums: set[str] = set()
     for m in _NUM_TOKEN_RE.findall(cleaned):
         norm = _normalize_number(m)
@@ -348,6 +364,10 @@ async def verify(input_: VerificationInput) -> VerificationOutput:
         "uplabdh nahi",
         "ਜਾਣਕਾਰੀ ਉਪਲਬਧ ਨਹੀਂ",
         "ਪੁਸ਼ਟ ਜਾਣਕਾਰੀ ਉਪਲਬਧ ਨਹੀਂ",
+        "पुष्ट जानकारी उपलब्ध नहीं",
+        "जानकारी उपलब्ध नहीं है",
+        "रिकॉर्ड में पुष्टि नहीं",
+        "इस बारे में पुष्टि नहीं है",
     )
     if any(p in answer.lower() for p in abstention_phrases):
         return VerificationOutput(
@@ -475,7 +495,9 @@ async def verify(input_: VerificationInput) -> VerificationOutput:
     if _POLICY_CLAIM_RE.search(answer) and not has_policy_source:
         issues.append("Claimed confirmed policy without a policy-eligible source")
 
-    # 5b. Inline citation indices must correspond 1:1 to displayed grouped sources `[1..M]`
+    # 5b. Normalize model-specific citation markers (`【1†id】`, `[1: file.json]`) -> `[1]`
+    # BEFORE strict range validation so out-of-range lenticular citations are also rejected.
+    answer = normalize_inline_citations(answer)
     citations = input_.generation_output.citations or []
     cit_issues = _check_inline_citations(answer, citations)
     if cit_issues:

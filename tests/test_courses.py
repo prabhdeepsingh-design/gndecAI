@@ -1,4 +1,5 @@
 import asyncio
+import os
 import httpx
 import re
 
@@ -13,7 +14,7 @@ async def test_courses_accuracy():
 
     print(f"Asking AI: {params['q']}")
     headers = {
-        "X-API-KEY": "naman@1234"
+        "X-API-KEY": os.environ.get("API_KEY", "test-dummy-api-key")
     }
     async with httpx.AsyncClient(timeout=60.0) as client:
         response = await client.get(api_url, params=params, headers=headers)

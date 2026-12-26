@@ -88,6 +88,40 @@ class RAGPipeline:
             metadata=kwargs,
         )
 
+        # Fast-path for simple greetings and assistant-identity questions (no RAG/verifier failure)
+        _q_clean = " ".join((query or "").lower().strip().rstrip("?!.").split())
+        if _q_clean in {
+            "hi", "hello", "hey", "hii", "hlo", "hola", "namaste", "sat sri akal",
+            "good morning", "good afternoon", "good evening",
+        }:
+            reply = (
+                "Hello! I am the GNDEC (Guru Nanak Dev Engineering College, Ludhiana) AI Assistant. "
+                "Ask me about admissions, courses, fees, scholarships, syllabi, placements, hostels, library, or faculty."
+            )
+            ctx.generation = GenerationOutput(
+                answer=reply, citations=[], model="greeting_fastpath", tokens_used=0, latency_ms=0.0,
+                metadata={"fastpath": "greeting"},
+            )
+            ctx.verification = VerificationOutput(status=VerificationStatus.GROUNDED, confidence=1.0, metadata={})
+            ctx.completed_at = time.time()
+            return ctx
+        if _q_clean in {
+            "who are you", "who are are you", "what is your name", "what is your job",
+            "what can you do", "help",
+        }:
+            reply = (
+                "I am the GNDEC (Guru Nanak Dev Engineering College, Ludhiana) AI Assistant. "
+                "I answer questions about GNDEC using verified official records, including admissions, "
+                "courses, fees, scholarships, syllabi, placements, hostels, library, and faculty."
+            )
+            ctx.generation = GenerationOutput(
+                answer=reply, citations=[], model="identity_fastpath", tokens_used=0, latency_ms=0.0,
+                metadata={"fastpath": "identity"},
+            )
+            ctx.verification = VerificationOutput(status=VerificationStatus.GROUNDED, confidence=1.0, metadata={})
+            ctx.completed_at = time.time()
+            return ctx
+
         try:
             # Stage 1: Policy
             ctx = await self._run_policy(ctx)

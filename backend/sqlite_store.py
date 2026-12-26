@@ -31,7 +31,13 @@ from typing import Any, Iterator, Optional, Sequence
 
 import numpy as np
 
-from .chunking import classify_source_trust_and_recency, extract_academic_metadata
+from .chunking import (
+    SOURCE_TO_CLASSIFICATION,
+    THIRD_PARTY_DOMAIN_HINTS,
+    classify_source_trust_and_recency,
+    detect_fee_conflict_metadata,
+    extract_academic_metadata,
+)
 from .config import Settings, get_settings
 
 
@@ -46,6 +52,101 @@ def _doc_content_hash(doc: dict[str, Any]) -> str:
         f"{doc.get('last_updated', '')}"
     )
     return hashlib.sha256(payload.encode("utf-8", errors="ignore")).hexdigest()
+
+
+_LIST_ACADEMIC_KEYS = ("programs", "departments", "semesters", "scheme_years", "subject_codes")
+_FEE_CONFLICT_KEYS = (
+    "fee_conflict",
+    "fee_conflict_scope",
+    "conflict_year",
+    "conflict_origin",
+    "conflict_note",
+)
+
+
+def _prefer_nonempty(incoming: Any, existing: Any) -> Any:
+    """Return `incoming` only when it contains a valid non-empty value; otherwise keep `existing`."""
+    if incoming is None:
+        return existing
+    if isinstance(incoming, str):
+        return incoming if incoming.strip() != "" else existing
+    return incoming
+
+
+def _parse_academic_metadata(raw: Any) -> dict[str, Any]:
+    if isinstance(raw, dict):
+        return dict(raw)
+    if not raw:
+        return {}
+    try:
+        parsed = json.loads(raw)
+        return dict(parsed) if isinstance(parsed, dict) else {}
+    except (TypeError, json.JSONDecodeError):
+        return {}
+
+
+def _merge_academic_metadata(
+    existing_raw: Any,
+    incoming: Any,
+    *,
+    union_lists: bool = False,
+) -> dict[str, Any]:
+    """
+    Merge `incoming` academic metadata into `existing_raw` without silently wiping
+    populated fields with NULL, empty strings, empty lists, or empty dicts.
+    Preserves keys absent from `incoming` (e.g. `record_title`, `origin_source_ref`,
+    `fee_conflict*`, `conflict_*`).
+    """
+    merged = _parse_academic_metadata(existing_raw)
+    inc = incoming if isinstance(incoming, dict) else {}
+    for key, val in inc.items():
+        if val is None:
+            continue
+        if isinstance(val, str):
+            if val.strip() == "":
+                continue
+            merged[key] = val
+            continue
+        if isinstance(val, list):
+            if not val:
+                continue
+            if union_lists and key in _LIST_ACADEMIC_KEYS and isinstance(merged.get(key), list):
+                combined = list(merged[key]) + list(val)
+                try:
+                    merged[key] = sorted(set(combined))
+                except TypeError:
+                    deduped = []
+                    for item in combined:
+                        if item not in deduped:
+                            deduped.append(item)
+                    merged[key] = deduped
+            else:
+                merged[key] = list(val)
+            continue
+        if isinstance(val, dict):
+            if not val and isinstance(merged.get(key), dict) and merged[key]:
+                continue
+            merged[key] = dict(val)
+            continue
+        merged[key] = val
+    return merged
+
+
+def _extract_title_from_chunk_text(text: str) -> str:
+    """Fallback title extraction from chunk text when `record_title` is unavailable."""
+    raw = (text or "").strip()
+    if not raw:
+        return ""
+    lines = [ln.strip() for ln in raw.splitlines() if ln.strip()]
+    if lines and lines[0].startswith("[") and lines[0].endswith("]"):
+        lines = lines[1:]
+    for ln in lines:
+        if ln.startswith("|") or set(ln) <= {"|", "-", " "}:
+            continue
+        cleaned = ln.lstrip("#* ").strip()
+        if len(cleaned) >= 4:
+            return cleaned[:220]
+    return ""
 
 
 SCHEMA_SQL = """
@@ -262,19 +363,65 @@ class SQLiteDocumentStore:
             with self._transaction() as conn:
                 for rec in batch_recs:
                     doc_id = str(rec["id"]).strip()
-                    orig_id = str(rec.get("original_record_id") or doc_id).strip()
-                    trust = classify_source_trust_and_recency(rec, reference_date=reference_date)
-                    c_hash = _doc_content_hash(rec)
                     existing = conn.execute(
-                        "SELECT content_hash, source_classification, source_reliability, is_confirmed_policy, recency_status FROM documents WHERE doc_id = ?",
+                        "SELECT * FROM documents WHERE doc_id = ?",
                         (doc_id,),
                     ).fetchone()
+
+                    orig_id = str(
+                        _prefer_nonempty(
+                            rec.get("original_record_id"),
+                            existing["original_record_id"] if existing is not None else doc_id,
+                        )
+                        or doc_id
+                    ).strip()
+                    source_file_val = str(
+                        _prefer_nonempty(rec.get("source_file"), existing["source_file"] if existing is not None else "")
+                        or ""
+                    )
+                    category_val = str(
+                        _prefer_nonempty(rec.get("category"), existing["category"] if existing is not None else "")
+                        or ""
+                    )
+                    section_val = _prefer_nonempty(rec.get("section"), existing["section"] if existing is not None else None)
+                    page_ref_val = _prefer_nonempty(rec.get("page_ref"), existing["page_ref"] if existing is not None else None)
+                    doc_url_val = _prefer_nonempty(rec.get("doc_url"), existing["doc_url"] if existing is not None else None)
+                    last_updated_val = _prefer_nonempty(
+                        rec.get("last_updated"),
+                        existing["last_updated"] if existing is not None else None,
+                    )
+
+                    rec_for_classify = dict(rec)
+                    rec_for_classify.update(
+                        {
+                            "id": doc_id,
+                            "original_record_id": orig_id,
+                            "source_file": source_file_val,
+                            "category": category_val,
+                            "section": section_val,
+                            "page_ref": page_ref_val,
+                            "doc_url": doc_url_val,
+                            "last_updated": last_updated_val,
+                        }
+                    )
+                    trust = classify_source_trust_and_recency(rec_for_classify, reference_date=reference_date)
+                    c_hash = _doc_content_hash(rec_for_classify)
                     if (
                         existing is not None
                         and existing["content_hash"] == c_hash
+                        and existing["source_file"] == source_file_val
+                        and existing["category"] == category_val
+                        and existing["section"] == section_val
+                        and existing["page_ref"] == page_ref_val
+                        and existing["doc_url"] == doc_url_val
+                        and existing["last_updated"] == last_updated_val
+                        and existing["source_trust_level"] == trust["source_trust_level"]
                         and existing["source_classification"] == trust["source_classification"]
                         and existing["source_reliability"] == trust["source_reliability"]
+                        and float(existing["trust_weight"]) == float(trust["trust_weight"])
                         and bool(existing["is_confirmed_policy"]) == trust["is_confirmed_policy"]
+                        and bool(existing["is_archived"]) == bool(trust["is_archived"])
+                        and bool(existing["is_future"]) == bool(trust["is_future"])
                         and existing["recency_status"] == trust["recency_status"]
                     ):
                         unchanged += 1
@@ -290,13 +437,13 @@ class SQLiteDocumentStore:
                             content_hash, updated_at
                         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                         ON CONFLICT(doc_id) DO UPDATE SET
-                            original_record_id = excluded.original_record_id,
-                            source_file = excluded.source_file,
-                            category = excluded.category,
-                            section = excluded.section,
-                            page_ref = excluded.page_ref,
-                            doc_url = excluded.doc_url,
-                            last_updated = excluded.last_updated,
+                            original_record_id = COALESCE(NULLIF(TRIM(excluded.original_record_id), ''), documents.original_record_id),
+                            source_file = COALESCE(NULLIF(TRIM(excluded.source_file), ''), documents.source_file),
+                            category = COALESCE(NULLIF(TRIM(excluded.category), ''), documents.category),
+                            section = COALESCE(NULLIF(TRIM(excluded.section), ''), documents.section),
+                            page_ref = COALESCE(NULLIF(TRIM(excluded.page_ref), ''), documents.page_ref),
+                            doc_url = COALESCE(NULLIF(TRIM(excluded.doc_url), ''), documents.doc_url),
+                            last_updated = COALESCE(NULLIF(TRIM(excluded.last_updated), ''), documents.last_updated),
                             source_trust_level = excluded.source_trust_level,
                             source_classification = excluded.source_classification,
                             source_reliability = excluded.source_reliability,
@@ -311,12 +458,12 @@ class SQLiteDocumentStore:
                         (
                             doc_id,
                             orig_id,
-                            str(rec.get("source_file") or ""),
-                            str(rec.get("category") or ""),
-                            rec.get("section"),
-                            rec.get("page_ref"),
-                            rec.get("doc_url"),
-                            rec.get("last_updated"),
+                            source_file_val,
+                            category_val,
+                            section_val,
+                            page_ref_val,
+                            doc_url_val,
+                            last_updated_val,
                             trust["source_trust_level"],
                             trust["source_classification"],
                             trust["source_reliability"],
@@ -379,8 +526,10 @@ class SQLiteDocumentStore:
                     existing = conn.execute(
                         """
                         SELECT c.content_hash, c.index_status, c.embedding_model, c.embedding_dim,
-                               c.source_classification, c.source_reliability, c.is_confirmed_policy,
-                               c.is_archived, c.is_future, c.recency_status, c.academic_metadata_json,
+                               c.source_file, c.category, c.section, c.page_ref, c.doc_url, c.last_updated,
+                               c.source_trust_level, c.source_classification, c.source_reliability,
+                               c.trust_weight, c.is_confirmed_policy, c.is_archived, c.is_future,
+                               c.recency_status, c.academic_metadata_json,
                                e.chunk_id AS has_vec
                         FROM chunks c
                         LEFT JOIN chunk_embeddings e ON e.chunk_id = c.chunk_id
@@ -388,6 +537,33 @@ class SQLiteDocumentStore:
                         """,
                         (cid,),
                     ).fetchone()
+
+                    incoming_acad = ch.get("academic_metadata") if isinstance(ch.get("academic_metadata"), dict) else {}
+                    merged_acad = (
+                        _merge_academic_metadata(existing["academic_metadata_json"], incoming_acad)
+                        if existing is not None
+                        else _merge_academic_metadata({}, incoming_acad)
+                    )
+                    acad_json = json.dumps(merged_acad, ensure_ascii=False, sort_keys=True)
+                    source_file_val = str(
+                        _prefer_nonempty(ch.get("source_file"), existing["source_file"] if existing is not None else "")
+                        or ""
+                    )
+                    category_val = str(
+                        _prefer_nonempty(ch.get("category"), existing["category"] if existing is not None else "")
+                        or ""
+                    )
+                    section_val = _prefer_nonempty(ch.get("section"), existing["section"] if existing is not None else None)
+                    page_ref_val = _prefer_nonempty(ch.get("page_ref"), existing["page_ref"] if existing is not None else None)
+                    doc_url_val = _prefer_nonempty(ch.get("doc_url"), existing["doc_url"] if existing is not None else None)
+                    last_updated_val = _prefer_nonempty(
+                        ch.get("last_updated"),
+                        existing["last_updated"] if existing is not None else None,
+                    )
+                    trust_weight_val = float(ch.get("trust_weight", 1.0))
+                    if merged_acad.get("fee_conflict"):
+                        trust_weight_val = min(trust_weight_val, 0.65)
+                        is_conf = 0
 
                     if existing is not None and existing["content_hash"] == c_hash:
                         model_ok = (
@@ -398,21 +574,40 @@ class SQLiteDocumentStore:
                             target_embedding_dim is None
                             or existing["embedding_dim"] == target_embedding_dim
                         )
+                        existing_acad_norm = json.dumps(
+                            _parse_academic_metadata(existing["academic_metadata_json"]),
+                            ensure_ascii=False,
+                            sort_keys=True,
+                        )
                         meta_same = (
-                            existing["source_classification"] == cls_val
+                            existing["source_file"] == source_file_val
+                            and existing["category"] == category_val
+                            and existing["section"] == section_val
+                            and existing["page_ref"] == page_ref_val
+                            and existing["doc_url"] == doc_url_val
+                            and existing["last_updated"] == last_updated_val
+                            and existing["source_trust_level"] == str(ch["source_trust_level"])
+                            and existing["source_classification"] == cls_val
                             and existing["source_reliability"] == rel_val
+                            and float(existing["trust_weight"]) == trust_weight_val
                             and int(existing["is_confirmed_policy"]) == is_conf
                             and int(existing["is_archived"]) == is_arch
                             and int(existing["is_future"]) == is_fut
                             and existing["recency_status"] == rec_st
-                            and (existing["academic_metadata_json"] or "{}") == acad_json
+                            and existing_acad_norm == acad_json
                         )
                         if existing["index_status"] == "indexed" and existing["has_vec"] and model_ok and dim_ok:
                             if not meta_same:
                                 conn.execute(
                                     """
                                     UPDATE chunks
-                                    SET source_trust_level = ?,
+                                    SET source_file = ?,
+                                        category = ?,
+                                        section = ?,
+                                        page_ref = ?,
+                                        doc_url = ?,
+                                        last_updated = ?,
+                                        source_trust_level = ?,
                                         source_classification = ?,
                                         source_reliability = ?,
                                         trust_weight = ?,
@@ -425,10 +620,16 @@ class SQLiteDocumentStore:
                                     WHERE chunk_id = ?
                                     """,
                                     (
+                                        source_file_val,
+                                        category_val,
+                                        section_val,
+                                        page_ref_val,
+                                        doc_url_val,
+                                        last_updated_val,
                                         str(ch["source_trust_level"]),
                                         cls_val,
                                         rel_val,
-                                        float(ch.get("trust_weight", 1.0)),
+                                        trust_weight_val,
                                         is_conf,
                                         is_arch,
                                         is_fut,
@@ -461,18 +662,18 @@ class SQLiteDocumentStore:
                         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', NULL, NULL, NULL, 0, ?)
                         ON CONFLICT(chunk_id) DO UPDATE SET
                             parent_doc_id = excluded.parent_doc_id,
-                            original_record_id = excluded.original_record_id,
+                            original_record_id = COALESCE(NULLIF(TRIM(excluded.original_record_id), ''), chunks.original_record_id),
                             chunk_index = excluded.chunk_index,
                             total_chunks = excluded.total_chunks,
                             text = excluded.text,
                             char_count = excluded.char_count,
                             content_hash = excluded.content_hash,
-                            source_file = excluded.source_file,
-                            category = excluded.category,
-                            section = excluded.section,
-                            page_ref = excluded.page_ref,
-                            doc_url = excluded.doc_url,
-                            last_updated = excluded.last_updated,
+                            source_file = COALESCE(NULLIF(TRIM(excluded.source_file), ''), chunks.source_file),
+                            category = COALESCE(NULLIF(TRIM(excluded.category), ''), chunks.category),
+                            section = COALESCE(NULLIF(TRIM(excluded.section), ''), chunks.section),
+                            page_ref = COALESCE(NULLIF(TRIM(excluded.page_ref), ''), chunks.page_ref),
+                            doc_url = COALESCE(NULLIF(TRIM(excluded.doc_url), ''), chunks.doc_url),
+                            last_updated = COALESCE(NULLIF(TRIM(excluded.last_updated), ''), chunks.last_updated),
                             source_trust_level = excluded.source_trust_level,
                             source_classification = excluded.source_classification,
                             source_reliability = excluded.source_reliability,
@@ -497,16 +698,16 @@ class SQLiteDocumentStore:
                             str(ch["text"]),
                             int(ch["char_count"]),
                             c_hash,
-                            str(ch["source_file"]),
-                            str(ch["category"]),
-                            ch.get("section"),
-                            ch.get("page_ref"),
-                            ch.get("doc_url"),
-                            ch.get("last_updated"),
+                            source_file_val,
+                            category_val,
+                            section_val,
+                            page_ref_val,
+                            doc_url_val,
+                            last_updated_val,
                             str(ch["source_trust_level"]),
                             cls_val,
                             rel_val,
-                            float(ch.get("trust_weight", 1.0)),
+                            trust_weight_val,
                             is_conf,
                             is_arch,
                             is_fut,
@@ -541,29 +742,112 @@ class SQLiteDocumentStore:
     def refresh_metadata(self, *, reference_date: Optional[date] = None) -> dict[str, int]:
         """
         Recompute trust classification, policy status, recency/future flags, and
-        academic metadata across existing SQLite rows without disturbing vectors.
+        academic metadata across existing SQLite rows without disturbing vectors
+        or wiping existing provenance/title/fee-conflict metadata.
         """
         now = _utc_now()
         docs_updated = 0
         chunks_updated = 0
         with self._transaction() as conn:
             doc_rows = conn.execute("SELECT * FROM documents").fetchall()
+            chunk_rows = conn.execute("SELECT * FROM chunks ORDER BY parent_doc_id, chunk_index").fetchall()
+            chunks_by_doc: dict[str, list[sqlite3.Row]] = {}
+            for cr in chunk_rows:
+                chunks_by_doc.setdefault(cr["parent_doc_id"], []).append(cr)
+
             doc_meta_map: dict[str, dict[str, Any]] = {}
+            doc_conflict_map: dict[str, dict[str, Any]] = {}
+
             for row in doc_rows:
+                doc_id = row["doc_id"]
+                doc_chunks = chunks_by_doc.get(doc_id, [])
+                doc_acads = [_parse_academic_metadata(cr["academic_metadata_json"]) for cr in doc_chunks]
+
+                existing_title = next(
+                    (str(a["record_title"]).strip() for a in doc_acads if str(a.get("record_title") or "").strip()),
+                    "",
+                )
+                fallback_title = _extract_title_from_chunk_text(str(doc_chunks[0]["text"] or "")) if doc_chunks else ""
+                reconstructed_question = existing_title or fallback_title
+                reconstructed_answer = "\n".join(str(cr["text"] or "") for cr in doc_chunks if str(cr["text"] or "").strip())
+
+                existing_origin_ref = next(
+                    (
+                        str(a.get("origin_source_ref") or a.get("conflict_origin") or "").strip()
+                        for a in doc_acads
+                        if str(a.get("origin_source_ref") or a.get("conflict_origin") or "").strip()
+                    ),
+                    "",
+                )
+                origin_ref = str(_prefer_nonempty(existing_origin_ref, row["doc_url"]) or row["source_file"] or "")
+
+                existing_conflict: dict[str, Any] = {}
+                for acad in doc_acads:
+                    if acad.get("fee_conflict"):
+                        existing_conflict["fee_conflict"] = True
+                        for ck in _FEE_CONFLICT_KEYS[1:]:
+                            val = acad.get(ck)
+                            if val is not None and not (isinstance(val, str) and val.strip() == "") and ck not in existing_conflict:
+                                existing_conflict[ck] = val
+
                 synthetic_rec = {
-                    "id": row["doc_id"],
+                    "id": doc_id,
                     "source_file": row["source_file"],
                     "category": row["category"],
                     "section": row["section"],
                     "page_ref": row["page_ref"],
                     "doc_url": row["doc_url"],
+                    "origin_source_ref": origin_ref,
                     "last_updated": row["last_updated"],
+                    "question": reconstructed_question,
+                    "answer": reconstructed_answer,
                     "metadata": {"is_archived_scheme": bool(row["is_archived"])}
                     if row["source_file"] == "syllabi.json"
                     else {},
                 }
-                trust = classify_source_trust_and_recency(synthetic_rec, reference_date=reference_date)
-                doc_meta_map[row["doc_id"]] = trust
+                trust = dict(classify_source_trust_and_recency(synthetic_rec, reference_date=reference_date))
+
+                # Avoid silently downgrading existing non-third-party classifications when
+                # source_file is unmapped and origin_ref carries no explicit third-party hint.
+                origin_low = origin_ref.lower()
+                is_explicit_third_party = any(bad in origin_low for bad in THIRD_PARTY_DOMAIN_HINTS)
+                if (
+                    trust["source_classification"] == "third_party"
+                    and not is_explicit_third_party
+                    and row["source_file"] not in SOURCE_TO_CLASSIFICATION
+                    and row["source_classification"]
+                    and row["source_classification"] != "third_party"
+                ):
+                    trust["source_trust_level"] = row["source_trust_level"]
+                    trust["source_classification"] = row["source_classification"]
+                    trust["source_reliability"] = row["source_reliability"]
+                    trust["trust_weight"] = float(row["trust_weight"])
+                    trust["is_confirmed_policy"] = bool(row["is_confirmed_policy"])
+
+                # If no chunk text exists to inspect question/answer guardrails, do not promote
+                # an existing non-policy document to confirmed policy blindly.
+                if not doc_chunks and not bool(row["is_confirmed_policy"]):
+                    trust["is_confirmed_policy"] = False
+
+                detected_conflict = detect_fee_conflict_metadata(
+                    source_file=str(row["source_file"] or ""),
+                    origin_ref=origin_ref,
+                    question=reconstructed_question,
+                    answer=reconstructed_answer,
+                    section=str(row["section"] or ""),
+                )
+                merged_conflict: dict[str, Any] = dict(existing_conflict)
+                if detected_conflict is not None:
+                    merged_conflict["fee_conflict"] = True
+                    for ck, cv in detected_conflict.items():
+                        if cv is not None and not (isinstance(cv, str) and cv.strip() == ""):
+                            merged_conflict.setdefault(ck, cv)
+                if merged_conflict.get("fee_conflict"):
+                    trust["trust_weight"] = min(float(trust["trust_weight"]), 0.65)
+                    trust["is_confirmed_policy"] = False
+                    doc_conflict_map[doc_id] = merged_conflict
+
+                doc_meta_map[doc_id] = trust
                 conn.execute(
                     """
                     UPDATE documents
@@ -588,12 +872,11 @@ class SQLiteDocumentStore:
                         int(bool(trust["is_future"])),
                         trust["recency_status"],
                         now,
-                        row["doc_id"],
+                        doc_id,
                     ),
                 )
                 docs_updated += 1
 
-            chunk_rows = conn.execute("SELECT * FROM chunks").fetchall()
             # Aggregate parent program/department hints across chunks per parent doc
             parent_acad: dict[str, dict[str, set[Any]]] = {}
             for cr in chunk_rows:
@@ -612,22 +895,32 @@ class SQLiteDocumentStore:
                 info["scheme_years"].update(ca["scheme_years"])
 
             for cr in chunk_rows:
-                trust = doc_meta_map.get(cr["parent_doc_id"])
+                pid = cr["parent_doc_id"]
+                trust = doc_meta_map.get(pid)
                 if trust is None:
                     continue
-                pa = parent_acad.get(cr["parent_doc_id"], {})
+                pa = parent_acad.get(pid, {})
                 ca = extract_academic_metadata(
                     title_or_section=str(cr["section"] or ""),
                     text=str(cr["text"] or ""),
                     url=str(cr["doc_url"] or cr["page_ref"] or ""),
                 )
-                merged = {
+                extracted_update: dict[str, Any] = {
                     "programs": sorted(set(pa.get("programs", set())) | set(ca["programs"])),
                     "departments": sorted(set(pa.get("departments", set())) | set(ca["departments"])),
                     "semesters": ca["semesters"],
                     "scheme_years": sorted(set(pa.get("scheme_years", set())) | set(ca["scheme_years"])),
                     "subject_codes": ca["subject_codes"],
                 }
+                existing_acad = _parse_academic_metadata(cr["academic_metadata_json"])
+                if not str(existing_acad.get("record_title") or "").strip():
+                    fallback_t = _extract_title_from_chunk_text(str(cr["text"] or ""))
+                    if fallback_t:
+                        extracted_update["record_title"] = fallback_t
+                if pid in doc_conflict_map:
+                    for ck, cv in doc_conflict_map[pid].items():
+                        extracted_update.setdefault(ck, cv)
+                merged = _merge_academic_metadata(existing_acad, extracted_update, union_lists=True)
                 conn.execute(
                     """
                     UPDATE chunks

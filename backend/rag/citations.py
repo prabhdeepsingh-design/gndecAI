@@ -8,7 +8,8 @@ without discarding distinct underlying records or provenance IDs.
 
 from __future__ import annotations
 
-from typing import Any, Iterable
+import re
+from typing import Any, Iterable, Optional
 
 from ..chunking import detect_fee_conflict_metadata
 
@@ -388,3 +389,26 @@ def serialize_citation_for_response(grp: dict[str, Any]) -> dict[str, Any]:
         for k, v in grp.items()
         if not k.startswith("_")
     }
+
+
+_LENTICULAR_CIT_RE = re.compile(r"【\s*(\d{1,2})(?:\s*[†:][^】\n]*)?\s*】")
+_LABELED_BRACKET_CIT_RE = re.compile(r"\[\s*(\d{1,2})\s*:[^\]\n]+\]")
+
+
+def normalize_inline_citations(text: Optional[str]) -> str:
+    """
+    Deterministically normalize model-specific inline citation markers into
+    canonical `[N]` format without renumbering, inventing, or remapping sources.
+
+    Supported formats:
+      - `【1】` -> `[1]`
+      - `【1†doc_2652a447cca1】` -> `[1]`
+      - `【2: HOD — Electronics and Communication Engineering】` -> `[2]`
+      - `[1: verified_facts.json]` -> `[1]`
+      - `【3】【5】` -> `[3][5]`
+    """
+    if not text:
+        return ""
+    out = _LENTICULAR_CIT_RE.sub(r"[\1]", str(text))
+    out = _LABELED_BRACKET_CIT_RE.sub(r"[\1]", out)
+    return out

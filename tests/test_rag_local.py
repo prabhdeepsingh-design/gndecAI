@@ -3,7 +3,7 @@ import os
 import sys
 
 # Setup environment variables so the local agent works
-os.environ["API_KEY"] = "naman@1234"
+os.environ.setdefault("API_KEY", "test-dummy-api-key")
 
 from backend.agent import answer_sync
 

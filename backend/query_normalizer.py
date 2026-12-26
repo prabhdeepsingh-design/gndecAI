@@ -62,6 +62,7 @@ HINDI_LEXICON: dict[str, tuple[str, ...]] = {
     "रजिस्ट्रेशन": ("registration", "register", "apply"),
     "बीटेक": ("btech", "b", "tech"),
     "एमटेक": ("mtech", "m", "tech"),
+    "पीएचडी": ("phd", "doctoral"),
     "लीट": ("leet", "lateral", "entry"),
     "लेटरल": ("lateral", "leet", "entry"),
     "एंट्री": ("entry", "leet", "lateral"),
@@ -214,6 +215,7 @@ GURMUKHI_LEXICON: dict[str, tuple[str, ...]] = {
     "ਲਿੰਕ": ("link", "url", "portal"),
     "ਬੀਟੈਕ": ("btech", "b", "tech"),
     "ਐਮਟੈਕ": ("mtech", "m", "tech"),
+    "ਪੀਐਚਡੀ": ("phd", "doctoral"),
     "ਲੀਟ": ("leet", "lateral", "entry"),
     "ਲੇਟਰਲ": ("lateral", "leet", "entry"),
     "ਐਂਟਰੀ": ("entry", "leet", "lateral"),
@@ -770,6 +772,38 @@ def _detect_language_profile(
     return "english"
 
 
+# Common English typos & domain synonyms -> canonical GNDEC search terms for BM25
+COMMON_ENGLISH_TYPOS: dict[str, tuple[str, ...]] = {
+    "scolarship": ("scholarship", "pms", "post", "matric"),
+    "scholarshp": ("scholarship", "pms"),
+    "scholership": ("scholarship", "pms"),
+    "pricipal": ("principal",),
+    "priciple": ("principal",),
+    "princpal": ("principal",),
+    "vise": ("vice",),
+    "addmision": ("admission", "admissions"),
+    "admision": ("admission", "admissions"),
+    "addmission": ("admission", "admissions"),
+    "codinator": ("coordinator",),
+    "cordinator": ("coordinator",),
+    "coordinater": ("coordinator",),
+    "sylabuss": ("syllabus", "syllabi", "scheme"),
+    "sylabus": ("syllabus", "syllabi", "scheme"),
+    "syllbus": ("syllabus", "syllabi", "scheme"),
+    "sallybus": ("syllabus", "syllabi", "scheme"),
+    "avaliable": ("available",),
+    "avilabe": ("available",),
+    "avlable": ("available",),
+    "commety": ("committee",),
+    "comittee": ("committee",),
+    "commitee": ("committee",),
+    "alowed": ("allowed",),
+    "allwed": ("allowed",),
+    "drinking": ("drinking", "alcohol", "liquor", "smoking", "hostel", "rules"),
+    "alcohal": ("alcohol", "drinking", "liquor", "hostel", "rules"),
+}
+
+
 def normalize_query_for_retrieval(query: str) -> dict[str, Any]:
     """
     Analyze and expand `query` for BM25 and metadata-aware retrieval while keeping
@@ -794,6 +828,7 @@ def normalize_query_for_retrieval(query: str) -> dict[str, Any]:
     mapped_source_tokens: set[str] = set()
     dense_pieces: list[str] = []
     lexicon_hits = 0
+    admission_open_expanded = False
 
     def _add_dense(term: str) -> None:
         clean = _DENSE_DISPLAY_MAP.get(term, term)
@@ -822,6 +857,13 @@ def normalize_query_for_retrieval(query: str) -> dict[str, Any]:
         if tok in GURMUKHI_STOPWORDS or tok in DEVANAGARI_STOPWORDS:
             mapped_source_tokens.add(tok)
             continue
+
+        if tok in COMMON_ENGLISH_TYPOS:
+            lexicon_hits += 1
+            for exp in COMMON_ENGLISH_TYPOS[tok]:
+                expanded_tokens.append(exp)
+                added_expansions.append(exp)
+                _add_dense(exp)
 
         if tok in GURMUKHI_LEXICON:
             mapped_source_tokens.add(tok)
@@ -915,16 +957,19 @@ def normalize_query_for_retrieval(query: str) -> dict[str, Any]:
                 _add_dense(ROMAN_PUNJABI_LEXICON[tok][0])
                 handled_dense = True
 
-        if has_admission_open_context and tok in OPEN_STATUS_CUES:
+        if has_admission_open_context and not admission_open_expanded and tok in OPEN_STATUS_CUES:
             for exp in ("counselling", "dates"):
                 expanded_tokens.append(exp)
                 added_expansions.append(exp)
+            admission_open_expanded = True
 
         english_abbrev = {
             "semester": ("sem",),
             "semesters": ("sem",),
             "tuition": ("fee", "fees", "tfw"),
             "waiver": ("tfw",),
+            "programs": ("programmes",),
+            "programmes": ("programs",),
         }
         if tok in english_abbrev:
             for exp in english_abbrev[tok]:
@@ -944,7 +989,14 @@ def normalize_query_for_retrieval(query: str) -> dict[str, Any]:
         if cand.lower() != original.lower():
             dense_fallback_query = cand
 
-    # Deduplicate expansion tail while preserving original terms cleanly
+    # Deduplicate expansion tail while preserving original terms and ordering cleanly
+    seen_tokens = set(raw_tokens)
+    deduped_expansions: list[str] = []
+    for exp in added_expansions:
+        if exp not in seen_tokens:
+            seen_tokens.add(exp)
+            deduped_expansions.append(exp)
+    expanded_tokens = list(raw_tokens) + deduped_expansions
     bm25_query = " ".join(expanded_tokens)
     academic_intent = extract_academic_metadata(title_or_section=bm25_query, text="", url="")
 

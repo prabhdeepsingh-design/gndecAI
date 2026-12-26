@@ -54,10 +54,110 @@ def build_abstention_message(
             "कृपया आधिकारिक विवरण के लिए gndec.ac.in देखें या कॉलेज प्रशासन से संपर्क करें।"
         )
 
-    detail = f" ({reason})" if reason else ""
+    # Keep internal technical/debug strings (e.g. best_dense=..., best_bm25=...) out of user replies.
     return (
-        f"I do not have confirmed information about that in the currently indexed GNDEC records{detail}. "
+        "I do not have confirmed information about that in the currently indexed GNDEC records. "
         "Please verify directly with the relevant GNDEC department or on the official portal at gndec.ac.in."
+    )
+
+
+_FEE_YEAR_RANGE_RE = re.compile(r"\b(20\d{2})[-–]((?:20)?\d{2})\b")
+_FEE_YEAR_SINGLE_RE = re.compile(r"\b(20\d{2})\b")
+_OFFICIAL_FEE_PORTAL_URL = "https://admission.gndec.ac.in/Fee_Structure.php"
+
+
+def _extract_fee_conflict_evidence(grouped_sources: list[dict[str, Any]]) -> tuple[list[str], list[str]]:
+    """Collect evidence-backed source labels and academic years from conflicting fee groups only."""
+    source_labels: list[str] = []
+    seen_sources: set[str] = set()
+    year_ranges: list[str] = []
+    single_years: list[str] = []
+
+    for grp in grouped_sources:
+        if not grp.get("has_fee_conflict"):
+            continue
+        file_name = str(grp.get("file_name") or grp.get("source_file") or "").strip()
+        idx = grp.get("index")
+        base_label = f"[{idx}: {file_name}]" if idx is not None and file_name else (file_name or f"[{idx}]")
+        ref_detail = str(grp.get("doc_url") or grp.get("page_ref") or "").strip()
+        if ref_detail and ref_detail.lower() != file_name.lower():
+            label = f"{base_label} ({ref_detail})"
+        else:
+            label = base_label
+        if label and label not in seen_sources:
+            seen_sources.add(label)
+            source_labels.append(label)
+
+        evidence_text = " ".join(
+            str(grp.get(k) or "")
+            for k in ("last_updated", "fee_conflict_note", "question", "content")
+        )
+        for m in _FEE_YEAR_RANGE_RE.finditer(evidence_text):
+            yr = f"{m.group(1)}-{m.group(2)}"
+            if yr not in year_ranges:
+                year_ranges.append(yr)
+        for m in _FEE_YEAR_SINGLE_RE.finditer(str(grp.get("last_updated") or "")):
+            yr = m.group(1)
+            if yr not in single_years and not any(yr in r for r in year_ranges):
+                single_years.append(yr)
+
+    years = year_ranges if year_ranges else single_years
+    return source_labels[:4], years[:3]
+
+
+def _build_fee_conflict_abstention_message(
+    grouped_sources: list[dict[str, Any]],
+    language_profile: str = "english",
+    *,
+    requested_lang: str = "auto",
+) -> str:
+    """
+    Build a user-safe multilingual uncertainty message when only conflicting/disputed
+    fee records were retrieved. Never outputs unsupported fee amounts or internal debug strings.
+    """
+    source_labels, years = _extract_fee_conflict_evidence(grouped_sources)
+    sources_str = ", ".join(source_labels)
+    years_str = ", ".join(years)
+
+    if requested_lang == "pa-Latn" or (
+        requested_lang == "auto" and language_profile in {"roman_punjabi", "mixed_roman_punjabi_english"}
+    ):
+        year_part = f" ({years_str})" if years_str else ""
+        src_part = f" (sarot: {sources_str})" if sources_str else ""
+        return (
+            f"Is fee sawal baare maujooda GNDEC records vich conflicting/disputed jankari mili hai{year_part}{src_part}, "
+            "ate pakki jankari uplabdh nahi hai. Is layi main koi fee raashi confirm nahi kar sakda. "
+            f"Kripya naveen official GNDEC fee notice ate {_OFFICIAL_FEE_PORTAL_URL} te verify karo."
+        )
+
+    if requested_lang == "pa-IN" or (
+        requested_lang == "auto" and language_profile in {"punjabi_gurmukhi", "mixed_gurmukhi_english"}
+    ):
+        year_part = f" ({years_str})" if years_str else ""
+        src_part = f" (ਸਰੋਤ: {sources_str})" if sources_str else ""
+        return (
+            f"ਇਸ ਫ਼ੀਸ ਸਵਾਲ ਬਾਰੇ ਮੌਜੂਦਾ GNDEC ਰਿਕਾਰਡਾਂ ਵਿੱਚ ਆਪਸ ਵਿੱਚ ਮੇਲ ਨਾ ਖਾਂਦੀ/ਵਿਵਾਦਿਤ ਜਾਣਕਾਰੀ ਮਿਲੀ ਹੈ{year_part}{src_part}, "
+            "ਅਤੇ ਪੁਸ਼ਟ ਜਾਣਕਾਰੀ ਉਪਲਬਧ ਨਹੀਂ ਹੈ। ਇਸ ਲਈ ਕੋਈ ਵੀ ਫ਼ੀਸ ਰਾਸ਼ੀ ਯਕੀਨੀ ਤੌਰ 'ਤੇ ਨਹੀਂ ਦੱਸੀ ਜਾ ਸਕਦੀ। "
+            f"ਕਿਰਪਾ ਕਰਕੇ ਤਾਜ਼ਾ ਅਧਿਕਾਰਤ GNDEC ਫ਼ੀਸ ਨੋਟਿਸ ਅਤੇ {_OFFICIAL_FEE_PORTAL_URL} 'ਤੇ ਜਾਂਚ ਕਰੋ।"
+        )
+
+    if requested_lang == "hi-IN" or (
+        requested_lang == "auto" and language_profile in {"hindi", "mixed_hindi_english"}
+    ):
+        year_part = f" ({years_str})" if years_str else ""
+        src_part = f" (स्रोत: {sources_str})" if sources_str else ""
+        return (
+            f"इस शुल्क प्रश्न के बारे में वर्तमान GNDEC रिकॉर्ड में परस्पर विरोधी/विवादित जानकारी मिली है{year_part}{src_part}, "
+            "और पुष्ट जानकारी उपलब्ध नहीं है। इसलिए किसी भी शुल्क राशि की पुष्टि नहीं की जा सकती। "
+            f"कृपया नवीनतम आधिकारिक GNDEC शुल्क नोटिस और {_OFFICIAL_FEE_PORTAL_URL} पर सत्यापन करें।"
+        )
+
+    year_part = f" ({years_str})" if years_str else ""
+    src_part = f" in {sources_str}" if sources_str else ""
+    return (
+        f"I cannot confirm this fee amount because only conflicting or disputed fee records{year_part} were found{src_part}, "
+        "without corroboration from a current official fee table or notice. "
+        f"Please check the latest official GNDEC fee notice and verify directly at {_OFFICIAL_FEE_PORTAL_URL}."
     )
 
 
@@ -290,7 +390,7 @@ STRICT GROUNDING & HONESTY RULES:
 6. NUMERICAL & COMPARISON GROUNDING:
    - Copy exact fee amounts, percentages, dates, and quotas verbatim from the retrieved context along with their source and year/scheme.
    - State a difference or numerical comparison ONLY if that difference is explicitly stated or directly supported in the retrieved context; NEVER compute differences mentally, round figures, or hardcode numbers.
-7. Concise, helpful, direct, no `<think>` reasoning leakage.
+7. BREVITY & FOCUS: Answer ONLY what the user actually asked. Keep answers crisp and direct (typically 1–4 short sentences or a tight bullet list). Do NOT dump unrelated faculty profiles, fee tables, hostel rules, or extra sections that were not requested. No `<think>` reasoning leakage.
 8. SYLLABI & LIST FORMATTING: For syllabus, curriculum, or subject-list queries, present concise bullet lines (`Code: Subject Title`) rather than wide multi-column Markdown tables, never repeat words or phrases consecutively, and always finish cleanly with a complete sentence.
 
 Conversation History:
@@ -377,12 +477,9 @@ def _check_insufficient_before_llm(input_: GenerationInput) -> Optional[Generati
         g.get("has_fee_conflict") or g.get("source_reliability") != "verified_official"
         for g in grouped_preview
     ):
-        msg = build_abstention_message(
+        msg = _build_fee_conflict_abstention_message(
+            grouped_preview,
             lang_profile,
-            reason=(
-                "Only disputed legacy 2024-25 fee summary records (citing gndec.ac.in/?q=node/572 without an archived primary fee notice) matched this query, "
-                "and no current official fee_structures.json or dated 2026 notice corroborated them. Please verify directly on https://admission.gndec.ac.in/Fee_Structure.php"
-            ),
             requested_lang=input_.language,
         )
         return GenerationOutput(

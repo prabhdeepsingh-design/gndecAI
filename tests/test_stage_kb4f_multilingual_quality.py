@@ -3,10 +3,14 @@
 from __future__ import annotations
 
 import asyncio
+import json
+import re
 import sqlite3
 from pathlib import Path
 
 from rank_bm25 import BM25Okapi
+
+from backend.chunking import detect_fee_conflict_metadata
 
 from backend.hybrid_retriever import tokenize_multilingual
 from backend.query_normalizer import (
@@ -86,11 +90,13 @@ def test_bm25_retrieval_over_active_corpus_for_q14_and_q19() -> None:
     if not db_path.exists():
         return
 
-    conn = sqlite3.connect(str(db_path))
+    conn = sqlite3.connect(f"file:{db_path.resolve().as_posix()}?mode=ro", uri=True)
     try:
         rows = conn.execute(
             """
-            SELECT c.chunk_id, c.parent_doc_id, c.text, c.source_file
+            SELECT c.chunk_id, c.parent_doc_id, c.text, c.source_file,
+                   c.source_reliability, c.is_archived, c.recency_status,
+                   c.doc_url, c.academic_metadata_json, c.section
             FROM chunks c
             """
         ).fetchall()
@@ -99,10 +105,34 @@ def test_bm25_retrieval_over_active_corpus_for_q14_and_q19() -> None:
 
     bm25 = BM25Okapi([tokenize_multilingual(r[2]) for r in rows])
 
+    def _is_valid_pms_eligibility_chunk(row: tuple) -> bool:
+        _, _, text, sf, rel, is_arch, recency, doc_url, acad_raw, section = row
+        if rel != "verified_official" or bool(is_arch) or recency != "current":
+            return False
+        acad = json.loads(acad_raw or "{}")
+        if acad.get("fee_conflict"):
+            return False
+        if (
+            detect_fee_conflict_metadata(
+                source_file=sf,
+                origin_ref=str(doc_url or sf),
+                question="",
+                answer=text,
+                section=str(section or ""),
+            )
+            is not None
+        ):
+            return False
+        low = text.lower()
+        mentions_pms = "post matric" in low or "post-matric" in low or "pms" in low
+        mentions_sc = bool(re.search(r"\bsc\b|scheduled\s+caste", low))
+        mentions_income_limit = "income" in low and bool(re.search(r"\b2\.50?\s*lakh", low))
+        return mentions_pms and mentions_sc and mentions_income_limit
+
     q14 = normalize_query_for_retrieval("ਪੰਜਾਬ ਪੋਸਟ ਮੈਟ੍ਰਿਕ ਸਕਾਲਰਸ਼ਿਪ ਲਈ ਕੌਣ ਯੋਗ ਹੈ?")
     q14_scores = bm25.get_scores(q14["bm25_tokens"])
     q14_top = sorted(range(len(rows)), key=lambda i: q14_scores[i], reverse=True)[:5]
-    assert any("pms" in rows[i][1].lower() or "scholarship" in rows[i][3].lower() for i in q14_top[:3])
+    assert any(_is_valid_pms_eligibility_chunk(rows[i]) for i in q14_top[:3])
 
     q19 = normalize_query_for_retrieval("GNDEC ਵਿੱਚ ਦਾਖਲੇ ਕਦੋਂ ਸ਼ੁਰੂ ਹੋਣਗੇ?")
     q19_scores = bm25.get_scores(q19["bm25_tokens"])

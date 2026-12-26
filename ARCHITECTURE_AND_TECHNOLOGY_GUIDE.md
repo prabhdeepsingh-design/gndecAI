@@ -286,7 +286,7 @@ A post-processing step removes any raw HTML artifacts, CSS class names, or JavaS
 
 ### Authentication
 
-All `/api/*` routes require an `X-API-KEY` header matching the `API_KEY` environment variable (`naman@1234` by default). The middleware is intentionally simple — it's a shared secret for bot-level access control, not per-user auth.
+All `/api/*` routes require authentication via a signed browser session token or an `X-API-KEY` header matching the `API_KEY` environment variable (required; fail-closed with no insecure default). The middleware validates secrets strictly before allowing access.
 
 ```python
 @app.middleware("http")
@@ -372,7 +372,7 @@ uvicorn backend.app:app --host 0.0.0.0 --port 8000 --reload
 
 | Variable | Default | Description |
 |---|---|---|
-| `API_KEY` | `naman@1234` | Shared secret for all `/api/*` routes |
+| `API_KEY` | *(required in .env)* | Shared secret for all `/api/*` routes |
 | `MODEL_PROVIDER` | `MULTI` | Active provider (`GROQ`, `OMNIROUTE`, `NVIDIA`, `OLLAMA`, or `MULTI`) |
 | `PROVIDER_PRIORITY` | `GROQ,OMNIROUTE,NVIDIA,OLLAMA` | Failover order when `MODEL_PROVIDER=MULTI` |
 | `GROQ_API_KEY` | *(set in .env)* | Groq API key |

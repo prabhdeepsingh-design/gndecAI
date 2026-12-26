@@ -19,6 +19,7 @@ mlx_env/
 .env
 .env.*
 !.env.example
+!**/.env.example
 .env.bak
 .codex-run/
 .venv-win/
@@ -38,8 +39,14 @@ data/backups/*
 dump.rdb
 data.db
 *.db
+*.db-shm
+*.db-wal
 *.sqlite
+*.sqlite-shm
+*.sqlite-wal
 *.sqlite3
+*.sqlite3-shm
+*.sqlite3-wal
 TECH_STACK.Modelsdata.db
 Placement_Brochure_2026.pdf
 
@@ -48,6 +55,7 @@ support_ui/node_modules/
 support_ui/dist/
 support_ui/.env
 support_ui/.env.*
+!support_ui/.env.example
 
 # ── OS & IDE ──────────────────────────────────────────────────
 .DS_Store

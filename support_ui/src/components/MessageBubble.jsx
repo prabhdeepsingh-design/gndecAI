@@ -61,6 +61,7 @@ export default function MessageBubble({ role, text, sources = [], lang = "auto",
     return raw
       .replace(/<think>[\s\S]*?(?:<\/think>|$)/gi, "")
       .replace(/\[\s*\d+(?:\s*:\s*[^\]\n]+|\s*,\s*\d+)*\s*\]/g, "")
+      .replace(/【\s*\d+(?:\s*[†:][^】\n]*)?\s*】/g, "")
       .replace(/```[\s\S]*?```/g, "")
       .replace(/`[^`]*`/g, "")
       .replace(/#{1,6}\s/g, "")

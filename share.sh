@@ -91,7 +91,7 @@ echo -e "${Y}[5/5] Building frontend → $PUBLIC_URL ...${NC}"
 
 cat > support_ui/.env <<EOF
 VITE_API_URL=$PUBLIC_URL
-VITE_API_KEY=naman@1234
+VITE_API_KEY=${VITE_API_KEY:-}
 EOF
 
 cd support_ui
@@ -142,7 +142,7 @@ cleanup() {
     # Restore local .env
     cat > support_ui/.env <<EOF
 VITE_API_URL=http://localhost:8080
-VITE_API_KEY=naman@1234
+VITE_API_KEY=${VITE_API_KEY:-}
 EOF
     echo -e "${G}Done. Local .env restored.${NC}"
     exit 0

@@ -464,7 +464,7 @@ FastAPI exposes the backend as a set of HTTP endpoints. It is served by Uvicorn 
 Every `/api/*` request must include the `X-API-KEY` header matching the `API_KEY` variable from `.env`:
 
 ```env
-API_KEY=naman@1234
+API_KEY=<your-strong-api-key>
 ```
 
 The middleware skips auth for `/health` and all non-`/api` paths (static files):
@@ -516,14 +516,14 @@ All API calls flow through `support_ui/src/api.js`. It reads two values from `su
 
 ```env
 VITE_API_URL=          # empty = same origin (FastAPI serves both)
-VITE_API_KEY=naman@1234
+VITE_API_KEY=<your-api-key-if-required>
 ```
 
 Every request includes the key:
 ```javascript
 function authHeaders() {
   return {
-    "X-API-KEY": import.meta.env.VITE_API_KEY || "naman@1234",
+    "X-API-KEY": import.meta.env.VITE_API_KEY || "",
     "ngrok-skip-browser-warning": "true",
   };
 }
@@ -662,7 +662,7 @@ EMBEDDING_MODEL_NAME=intfloat/multilingual-e5-small
 # ────────────────────────────────────────────
 # API SECURITY
 # ────────────────────────────────────────────
-API_KEY=naman@1234              # X-API-KEY header value required for all /api/* calls
+API_KEY=<your-strong-api-key>      # X-API-KEY header value required for all /api/* calls
 SECRET_KEY=your-32-char-random-key  # Used for JWT/session signing
 
 # ────────────────────────────────────────────
@@ -740,7 +740,7 @@ curl http://localhost:8000/api/ask?phone=test&session_id=test&q=hi
 
 # With correct key (should get an answer)
 curl "http://localhost:8000/api/ask?phone=test&session_id=test&q=What+is+GNDEC" \
-     -H "X-API-KEY: naman@1234"
+     -H "X-API-KEY: <your-strong-api-key>"
 # → {"answer":"Guru Nanak Dev Engineering College...","sources":[...],...}
 ```
 

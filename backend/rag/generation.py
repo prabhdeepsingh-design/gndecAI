@@ -177,7 +177,8 @@ def _language_instruction(requested_lang: str, language_profile: str) -> str:
             "agreement (prefer 'ਹਨ' and 'ਪੜ੍ਹਾਉਂਦੇ ਹਨ' for faculty and officials). Keep the response concise "
             "(prefer around 6-8 short bullet points, preserve essential facts, quotas, deadlines, portals, and helplines, "
             "and always finish with a complete sentence). Avoid awkward literal English translations or unnecessary Hindi "
-            "expressions, and keep official English branch codes, department names, subject codes, URLs, and @gndec.ac.in email addresses exact."
+            "expressions, translate 'parent' as 'ਮਾਪੇ' or 'ਮਾਤਾ-ਪਿਤਾ' and 'either parent' as 'ਮਾਤਾ ਜਾਂ ਪਿਤਾ' (never 'ਕਿਸੇ ਵੱਡੇ'), "
+            "and keep official English branch codes, department names, subject codes, URLs, and @gndec.ac.in email addresses exact."
         )
     if requested_lang == "auto" and language_profile == "mixed_gurmukhi_english":
         return (
@@ -185,7 +186,8 @@ def _language_instruction(requested_lang: str, language_profile: str) -> str:
             "'ਪੜ੍ਹਾਉਂਦੇ ਹਨ'), allowing natural mixing with official English department names, designations, subject "
             "names, branch codes, URLs, and @gndec.ac.in email addresses. Keep the response concise (prefer around 6-8 "
             "short bullet points, preserve essential facts, quotas, deadlines, portals, and helplines, and always finish "
-            "with a complete sentence). Avoid awkward literal translations or Hindi expressions."
+            "with a complete sentence). Avoid awkward literal translations or Hindi expressions, and translate 'parent' as "
+            "'ਮਾਪੇ' or 'ਮਾਤਾ-ਪਿਤਾ' and 'either parent' as 'ਮਾਤਾ ਜਾਂ ਪਿਤਾ' (never 'ਕਿਸੇ ਵੱਡੇ')."
         )
     if requested_lang == "hi-IN" or (
         requested_lang == "auto" and language_profile in {"hindi", "mixed_hindi_english"}
@@ -322,6 +324,8 @@ def build_grounded_prompt(input_: GenerationInput) -> tuple[str, list[dict[str, 
         has_any_fee_conflict
         or "fee" in original_query.lower()
         or "tfw" in original_query.lower()
+        or "pms" in original_query.lower()
+        or "maintenance allowance" in original_query.lower()
         or "ਫੀਸ" in original_query
         or "fees" in original_query.lower()
     )
@@ -331,7 +335,7 @@ def build_grounded_prompt(input_: GenerationInput) -> tuple[str, list[dict[str, 
         else ""
     )
     fee_conflict_rule = (
-        f"\n   - FEE CONFLICT & PROGRAM SEPARATION RULE: Expand category acronyms accurately ('TFW' = Tuition Fee Waiver, 'PMS' = Post-Matric Scholarship; '(Total)' columns in fee_structures.json represent Day Scholar fees without hostel, separate from '(Hostel Boys)' and '(Hostel Girls)'). Prioritize official `fee_structures.json` tables and dated current notices, keep B.Tech and M.Tech fee amounts strictly separated by course/semester/accommodation (NEVER combine them into one unlabelled number or table), NEVER extrapolate missing semesters (e.g. Sem 6-8) if only partial rows appear in context, clearly state if a figure asked by the user is absent from the retrieved records, and keep tables/bullets concise so the response completes cleanly.{legacy_conflict_clause}"
+        f"\n   - FEE CONFLICT & PROGRAM SEPARATION RULE: Expand category acronyms accurately ('TFW' = Tuition Fee Waiver, 'PMS' = Post-Matric Scholarship; '(Total)' columns in fee_structures.json represent Day Scholar fees without hostel, separate from '(Hostel Boys)' and '(Hostel Girls)'). Keep PMS strictly distinct from TFW: describe PMS maintenance allowance as covered/provided under Government norms (NEVER say the maintenance allowance itself is 'waived', and NEVER claim PMS waives all college fees). Prioritize official `fee_structures.json` tables and dated current notices, keep B.Tech and M.Tech fee amounts strictly separated by course/semester/accommodation (NEVER combine them into one unlabelled number or table), NEVER extrapolate missing semesters (e.g. Sem 6-8) if only partial rows appear in context, clearly state if a figure asked by the user is absent from the retrieved records, and keep tables/bullets concise so the response completes cleanly.{legacy_conflict_clause}"
         if fee_query_matched
         else ""
     )
@@ -586,11 +590,15 @@ async def generate(input_: GenerationInput, *, use_stream_buffer: bool = False) 
                 actual_model,
             )
 
+        prompt_tokens = int(telemetry.get("prompt_tokens") or 0)
+        completion_tokens = int(telemetry.get("completion_tokens") or 0)
+        total_tokens = int(telemetry.get("total_tokens") or 0)
+
         return GenerationOutput(
             answer=answer_text.strip(),
             citations=citations,
             model=actual_model,
-            tokens_used=0,
+            tokens_used=total_tokens,
             latency_ms=latency_ms,
             metadata={
                 "context_docs": len(input_.retrieval_output.combined_documents),
@@ -604,6 +612,9 @@ async def generate(input_: GenerationInput, *, use_stream_buffer: bool = False) 
                 "provider_used": provider_used,
                 "failover_used": failover_used,
                 "attempted_models": attempted_models,
+                "prompt_tokens": prompt_tokens,
+                "completion_tokens": completion_tokens,
+                "total_tokens": total_tokens,
             },
         )
     except LLMError:

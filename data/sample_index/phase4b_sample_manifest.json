@@ -2,7 +2,7 @@
   "bundle_version": 2,
   "dimension": 1024,
   "chunk_count": 2470,
-  "faiss_sha256": "b6bbac14a6689008ffcb50ef4c0ef1a5de6506b20ed266b8c5704b14945f77a0",
+  "faiss_sha256": "a32b79300cf9d3ba0c82fe1584f0e4668ccec563b0b65ca914ab3189e10ac755",
   "chunk_ids": [
     "doc_003149fe24ed_c0000",
     "doc_003149fe24ed_c0001",

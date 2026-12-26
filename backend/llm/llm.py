@@ -13,8 +13,9 @@ import asyncio
 from contextvars import ContextVar
 import inspect
 import logging
+import threading
 import time
-from typing import Any, AsyncGenerator, Dict, List, Optional, Tuple
+from typing import Any, AsyncGenerator, Dict, List, Optional, Tuple, Union
 
 from openai import (
     APIConnectionError,
@@ -30,9 +31,12 @@ from ..config import Settings, get_settings, is_secret_configured
 
 logger = logging.getLogger(__name__)
 
-# Temporary cooldown tracker to skip rate-limited or failing models briefly
-_MODEL_COOLDOWNS: Dict[str, float] = {}
-_model_failure_counts: Dict[str, int] = {}
+# Temporary cooldown tracker keyed by (provider, key_slot, model_name)
+# Never store or log actual API key strings here.
+CooldownKey = Tuple[str, int, str]
+_COOLDOWN_LOCK = threading.Lock()
+_MODEL_COOLDOWNS: Dict[Union[CooldownKey, str], float] = {}
+_model_failure_counts: Dict[Union[CooldownKey, str], int] = {}
 _FAILURE_THRESHOLD = 3
 
 # Groq live-discovered chat model cache
@@ -90,29 +94,88 @@ def _is_chat_model_id(model_id: str) -> bool:
     return not any(marker in mid for marker in _NON_CHAT_MODEL_MARKERS)
 
 
-def _mark_model_cooldown(model_name: str, cooldown_sec: float) -> None:
-    _MODEL_COOLDOWNS[model_name] = time.time() + cooldown_sec
-    logger.warning("Model %s placed on cooldown for %.0fs", model_name, cooldown_sec)
+def _normalize_cooldown_key(
+    model_or_key: Union[CooldownKey, str],
+    *,
+    provider: str = "GROQ",
+    key_slot: int = 0,
+) -> CooldownKey:
+    if isinstance(model_or_key, tuple) and len(model_or_key) == 3:
+        return (str(model_or_key[0]), int(model_or_key[1]), str(model_or_key[2]))
+    return (str(provider), int(key_slot), str(model_or_key))
 
 
-def _is_model_on_cooldown(model_name: str) -> bool:
-    return time.time() < _MODEL_COOLDOWNS.get(model_name, 0.0)
+def _mark_model_cooldown(
+    model_name: Union[CooldownKey, str],
+    cooldown_sec: float,
+    *,
+    provider: str = "GROQ",
+    key_slot: int = 0,
+) -> None:
+    ckey = _normalize_cooldown_key(model_name, provider=provider, key_slot=key_slot)
+    with _COOLDOWN_LOCK:
+        _MODEL_COOLDOWNS[ckey] = time.time() + cooldown_sec
+    logger.warning(
+        "Model %s (provider=%s, key_slot=%d) placed on cooldown for %.0fs",
+        ckey[2],
+        ckey[0],
+        ckey[1],
+        cooldown_sec,
+    )
 
 
-def _record_model_failure(model_name: str, cooldown_sec: float) -> None:
-    _model_failure_counts[model_name] = _model_failure_counts.get(model_name, 0) + 1
-    if _model_failure_counts[model_name] >= _FAILURE_THRESHOLD:
-        _mark_model_cooldown(model_name, cooldown_sec)
+def _is_model_on_cooldown(
+    model_name: Union[CooldownKey, str],
+    *,
+    provider: str = "GROQ",
+    key_slot: int = 0,
+) -> bool:
+    ckey = _normalize_cooldown_key(model_name, provider=provider, key_slot=key_slot)
+    with _COOLDOWN_LOCK:
+        return time.time() < _MODEL_COOLDOWNS.get(ckey, 0.0)
 
 
-def _reset_model_failure_count(model_name: str) -> None:
-    _model_failure_counts.pop(model_name, None)
+def _record_model_failure(
+    model_name: Union[CooldownKey, str],
+    cooldown_sec: float,
+    *,
+    provider: str = "GROQ",
+    key_slot: int = 0,
+) -> None:
+    ckey = _normalize_cooldown_key(model_name, provider=provider, key_slot=key_slot)
+    should_cooldown = False
+    with _COOLDOWN_LOCK:
+        cnt = _model_failure_counts.get(ckey, 0) + 1
+        _model_failure_counts[ckey] = cnt
+        if cnt >= _FAILURE_THRESHOLD:
+            _MODEL_COOLDOWNS[ckey] = time.time() + cooldown_sec
+            should_cooldown = True
+    if should_cooldown:
+        logger.warning(
+            "Model %s (provider=%s, key_slot=%d) placed on cooldown for %.0fs",
+            ckey[2],
+            ckey[0],
+            ckey[1],
+            cooldown_sec,
+        )
+
+
+def _reset_model_failure_count(
+    model_name: Union[CooldownKey, str],
+    *,
+    provider: str = "GROQ",
+    key_slot: int = 0,
+) -> None:
+    ckey = _normalize_cooldown_key(model_name, provider=provider, key_slot=key_slot)
+    with _COOLDOWN_LOCK:
+        _model_failure_counts.pop(ckey, None)
 
 
 def clear_llm_runtime_state() -> None:
     """Reset cooldowns and cached model lists (useful in tests)."""
-    _MODEL_COOLDOWNS.clear()
-    _model_failure_counts.clear()
+    with _COOLDOWN_LOCK:
+        _MODEL_COOLDOWNS.clear()
+        _model_failure_counts.clear()
     _GROQ_MODELS_CACHE.clear()
     global _GROQ_MODELS_CACHE_TIMESTAMP
     _GROQ_MODELS_CACHE_TIMESTAMP = 0.0
@@ -153,6 +216,31 @@ async def _close_owned_clients(
             logger.debug("Ignoring async client close error (%s): %s", type(exc).__name__, exc)
 
 
+def _safe_token_int(value: Any) -> int:
+    if value is None or isinstance(value, bool):
+        return 0
+    try:
+        iv = int(value)
+        return iv if iv >= 0 else 0
+    except (TypeError, ValueError):
+        return 0
+
+
+def _extract_usage_dict(usage_obj: Any) -> dict[str, int]:
+    """Safely extract token usage fields without estimating or fabricating counts."""
+    if usage_obj is None:
+        return {"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0}
+    if isinstance(usage_obj, dict):
+        p = _safe_token_int(usage_obj.get("prompt_tokens"))
+        c = _safe_token_int(usage_obj.get("completion_tokens"))
+        t = _safe_token_int(usage_obj.get("total_tokens"))
+    else:
+        p = _safe_token_int(getattr(usage_obj, "prompt_tokens", None))
+        c = _safe_token_int(getattr(usage_obj, "completion_tokens", None))
+        t = _safe_token_int(getattr(usage_obj, "total_tokens", None))
+    return {"prompt_tokens": p, "completion_tokens": c, "total_tokens": t}
+
+
 def _record_llm_telemetry(
     telemetry_out: Optional[dict[str, Any]],
     *,
@@ -161,8 +249,10 @@ def _record_llm_telemetry(
     model_used: str,
     attempted_models: List[str],
     mode: str,
+    usage: Optional[dict[str, int]] = None,
 ) -> dict[str, Any]:
     failover_used = (model_used != configured_model) or (len(attempted_models) > 1)
+    u = usage if isinstance(usage, dict) else {"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0}
     payload: dict[str, Any] = {
         "configured_model": configured_model,
         "provider_used": provider_used,
@@ -170,6 +260,9 @@ def _record_llm_telemetry(
         "failover_used": failover_used,
         "attempted_models": list(attempted_models),
         "mode": mode,
+        "prompt_tokens": _safe_token_int(u.get("prompt_tokens")),
+        "completion_tokens": _safe_token_int(u.get("completion_tokens")),
+        "total_tokens": _safe_token_int(u.get("total_tokens")),
     }
     _LAST_LLM_TELEMETRY.set(dict(payload))
     if telemetry_out is not None:
@@ -268,15 +361,14 @@ def _get_groq_candidate_models(settings: Settings) -> List[str]:
     return candidates
 
 
-def _get_model_tiers(
+def _get_model_tiers_with_slots(
     settings: Optional[Settings] = None,
     *,
     groq_client_override: Optional[AsyncOpenAI] = None,
-) -> List[Tuple[str, AsyncOpenAI, str]]:
+) -> List[Tuple[str, int, AsyncOpenAI, str]]:
     """
-    Build prioritized `(provider_name, client, model_name)` targets.
-    Strictly enforces `ALLOW_LOCAL_MODELS=false` (never adds Ollama/OmniRoute)
-    and keeps Groq as the default primary provider.
+    Build prioritized `(provider_name, key_slot, client, model_name)` targets.
+    Never exposes raw API key strings; slot indices are strictly positional.
     """
     cfg = settings or get_settings()
 
@@ -290,29 +382,27 @@ def _get_model_tiers(
     else:
         providers = [cfg.model_provider]
 
-    # Never initialize local model providers when ALLOW_LOCAL_MODELS is false
     if not cfg.allow_local_models:
         providers = [p for p in providers if p not in ("OLLAMA", "OMNIROUTE")]
 
-    tiers: List[Tuple[str, AsyncOpenAI, str]] = []
+    tiers: List[Tuple[str, int, AsyncOpenAI, str]] = []
     for prov in providers:
         if prov == "GROQ":
             candidate_models = _get_groq_candidate_models(cfg)
             if groq_client_override is not None:
                 for model_name in candidate_models:
-                    tiers.append(("GROQ", groq_client_override, model_name))
+                    tiers.append(("GROQ", 0, groq_client_override, model_name))
             else:
                 groq_keys = cfg.groq_api_keys()
                 if not groq_keys:
                     raise LLMConfigError(
                         "GROQ_API_KEY is missing or not configured. Add GROQ_API_KEY to your local `.env` file."
                     )
-                for key in groq_keys:
+                for key_slot, key in enumerate(groq_keys):
                     client = _build_groq_client(cfg, api_key=key)
                     for model_name in candidate_models:
-                        tiers.append(("GROQ", client, model_name))
+                        tiers.append(("GROQ", key_slot, client, model_name))
         elif prov == "NVIDIA":
-            # Phase 3 disables NVIDIA unless explicitly configured in a later phase
             logger.info("NVIDIA provider skipped (not enabled in Phase 3 Groq-primary configuration).")
             continue
         else:
@@ -323,6 +413,21 @@ def _get_model_tiers(
             "No cloud LLM provider is active. Configure GROQ_API_KEY and MODEL_PROVIDER=GROQ in `.env`."
         )
     return tiers
+
+
+def _get_model_tiers(
+    settings: Optional[Settings] = None,
+    *,
+    groq_client_override: Optional[AsyncOpenAI] = None,
+) -> List[Tuple[str, AsyncOpenAI, str]]:
+    """Backwards-compatible 3-tuple view of `_get_model_tiers_with_slots`."""
+    return [
+        (prov, client, model_name)
+        for prov, _, client, model_name in _get_model_tiers_with_slots(
+            settings,
+            groq_client_override=groq_client_override,
+        )
+    ]
 
 
 async def call_model_async(
@@ -343,7 +448,8 @@ async def call_model_async(
         raise ValueError("Prompt must be a non-empty string.")
 
     cfg = settings or get_settings()
-    tier_list = _get_model_tiers(cfg, groq_client_override=client_override)
+    slotted_tiers = _get_model_tiers_with_slots(cfg, groq_client_override=client_override)
+    tier_list = [(p, c, m) for p, _, c, m in slotted_tiers]
 
     eff_max_tokens = int(max_tokens if max_tokens is not None else cfg.llm_max_tokens)
     eff_temperature = float(temperature if temperature is not None else cfg.llm_temperature)
@@ -354,14 +460,15 @@ async def call_model_async(
     attempted_models: list[str] = []
 
     try:
-        for provider_name, client, model_name in tier_list:
-            tier_key = f"{provider_name}:{id(client)}:{model_name}"
+        for provider_name, key_slot, client, model_name in slotted_tiers:
+            tier_key = f"{provider_name}:{key_slot}:{id(client)}:{model_name}"
             if tier_key in tried:
                 continue
             tried.add(tier_key)
 
-            if _is_model_on_cooldown(model_name):
-                logger.debug("Skipping %s (on cooldown)", model_name)
+            ckey: CooldownKey = (provider_name, key_slot, model_name)
+            if _is_model_on_cooldown(ckey):
+                logger.debug("Skipping %s (provider=%s, key_slot=%d on cooldown)", model_name, provider_name, key_slot)
                 continue
 
             attempted_models.append(model_name)
@@ -382,7 +489,8 @@ async def call_model_async(
                 if content is None or not str(content).strip():
                     raise LLMProviderError(f"{provider_name}/{model_name} returned empty content.")
 
-                _reset_model_failure_count(model_name)
+                usage = _extract_usage_dict(getattr(completion, "usage", None))
+                _reset_model_failure_count(ckey)
                 _record_llm_telemetry(
                     telemetry_out,
                     configured_model=cfg.groq_model,
@@ -390,23 +498,29 @@ async def call_model_async(
                     model_used=model_name,
                     attempted_models=attempted_models,
                     mode="sync",
+                    usage=usage,
                 )
-                logger.info("LLM completion succeeded with %s/%s", provider_name, model_name)
+                logger.info(
+                    "LLM completion succeeded with %s/%s (key_slot=%d, total_tokens=%d)",
+                    provider_name,
+                    model_name,
+                    key_slot,
+                    usage["total_tokens"],
+                )
                 return str(content).strip()
 
             except Exception as exc:
                 classified = _classify_provider_error(provider_name, exc)
                 last_error = classified
-                logger.warning("LLM error on %s/%s: %s", provider_name, model_name, classified)
+                logger.warning("LLM error on %s/%s (key_slot=%d): %s", provider_name, model_name, key_slot, classified)
 
-                # Authentication errors affect the entire provider key — fail fast without looping models
                 if isinstance(classified, LLMAuthError):
                     raise classified
 
                 if isinstance(classified, LLMRateLimitError):
-                    _mark_model_cooldown(model_name, cfg.llm_cooldown_sec)
+                    _mark_model_cooldown(ckey, cfg.llm_cooldown_sec)
                 else:
-                    _record_model_failure(model_name, cfg.llm_cooldown_sec)
+                    _record_model_failure(ckey, cfg.llm_cooldown_sec)
 
                 await asyncio.sleep(0.25)
 
@@ -435,7 +549,8 @@ async def call_model_async_stream(
         raise ValueError("Prompt must be a non-empty string.")
 
     cfg = settings or get_settings()
-    tier_list = _get_model_tiers(cfg, groq_client_override=client_override)
+    slotted_tiers = _get_model_tiers_with_slots(cfg, groq_client_override=client_override)
+    tier_list = [(p, c, m) for p, _, c, m in slotted_tiers]
 
     eff_max_tokens = int(max_tokens if max_tokens is not None else cfg.llm_max_tokens)
     eff_temperature = float(temperature if temperature is not None else cfg.llm_temperature)
@@ -445,24 +560,37 @@ async def call_model_async_stream(
     attempted_models: list[str] = []
 
     try:
-        for provider_name, client, model_name in tier_list:
-            if _is_model_on_cooldown(model_name):
-                logger.debug("Skipping %s stream (on cooldown)", model_name)
+        for provider_name, key_slot, client, model_name in slotted_tiers:
+            ckey: CooldownKey = (provider_name, key_slot, model_name)
+            if _is_model_on_cooldown(ckey):
+                logger.debug("Skipping %s stream (provider=%s, key_slot=%d on cooldown)", model_name, provider_name, key_slot)
                 continue
 
             emitted_any = False
+            stream_usage: dict[str, int] = {"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0}
             attempted_models.append(model_name)
             try:
-                stream = await client.chat.completions.create(
-                    model=model_name,
-                    messages=[{"role": "user", "content": prompt}],
-                    max_tokens=eff_max_tokens,
-                    temperature=eff_temperature,
-                    top_p=eff_top_p,
-                    stream=True,
-                )
+                try:
+                    stream = await client.chat.completions.create(
+                        model=model_name,
+                        messages=[{"role": "user", "content": prompt}],
+                        max_tokens=eff_max_tokens,
+                        temperature=eff_temperature,
+                        top_p=eff_top_p,
+                        stream=True,
+                        stream_options={"include_usage": True},
+                    )
+                except TypeError:
+                    stream = await client.chat.completions.create(
+                        model=model_name,
+                        messages=[{"role": "user", "content": prompt}],
+                        max_tokens=eff_max_tokens,
+                        temperature=eff_temperature,
+                        top_p=eff_top_p,
+                        stream=True,
+                    )
 
-                _reset_model_failure_count(model_name)
+                _reset_model_failure_count(ckey)
                 _record_llm_telemetry(
                     telemetry_out,
                     configured_model=cfg.groq_model,
@@ -470,13 +598,17 @@ async def call_model_async_stream(
                     model_used=model_name,
                     attempted_models=attempted_models,
                     mode="stream",
+                    usage=stream_usage,
                 )
-                logger.info("Opened LLM stream with %s/%s", provider_name, model_name)
+                logger.info("Opened LLM stream with %s/%s (key_slot=%d)", provider_name, model_name, key_slot)
 
                 async for chunk in stream:
+                    chunk_usage = getattr(chunk, "usage", None)
+                    if chunk_usage is not None:
+                        stream_usage = _extract_usage_dict(chunk_usage)
                     choices = getattr(chunk, "choices", None)
                     if not choices:
-                        # Safely ignore empty-choices / usage-only / heartbeat chunks
+                        # Usage-only or heartbeat chunk
                         continue
                     delta = getattr(choices[0], "delta", None)
                     if delta is None:
@@ -488,14 +620,23 @@ async def call_model_async_stream(
 
                 if not emitted_any:
                     raise LLMProviderError(f"{provider_name}/{model_name} stream completed with empty content.")
+
+                _record_llm_telemetry(
+                    telemetry_out,
+                    configured_model=cfg.groq_model,
+                    provider_used=provider_name,
+                    model_used=model_name,
+                    attempted_models=attempted_models,
+                    mode="stream",
+                    usage=stream_usage,
+                )
                 return
 
             except Exception as exc:
                 classified = _classify_provider_error(provider_name, exc)
                 last_error = classified
-                logger.warning("LLM stream error on %s/%s: %s", provider_name, model_name, classified)
+                logger.warning("LLM stream error on %s/%s (key_slot=%d): %s", provider_name, model_name, key_slot, classified)
 
-                # Never mix partial tokens from one model with another model's output
                 if emitted_any:
                     raise classified
 
@@ -503,9 +644,9 @@ async def call_model_async_stream(
                     raise classified
 
                 if isinstance(classified, LLMRateLimitError):
-                    _mark_model_cooldown(model_name, cfg.llm_cooldown_sec)
+                    _mark_model_cooldown(ckey, cfg.llm_cooldown_sec)
                 else:
-                    _record_model_failure(model_name, cfg.llm_cooldown_sec)
+                    _record_model_failure(ckey, cfg.llm_cooldown_sec)
 
                 await asyncio.sleep(0.25)
 
